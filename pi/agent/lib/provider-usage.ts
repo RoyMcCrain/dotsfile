@@ -98,15 +98,37 @@ export const toCodexRow = (snapshot: CodexRateLimitSnapshot): UsageRow =>
     toCodexWindow(snapshot.secondary),
   ]);
 
-const describeWindow = (window: UsageWindow) => {
-  const reset = window.resetsAt === undefined
-    ? ""
-    : ` ↻${formatResetAt(window.resetsAt)}`;
-  return `${window.label} ${Math.round(window.remainingPercent)}%${reset}`;
+const DAY_MS = 86_400_000;
+
+// Local calendar date as a day number; UTC arithmetic keeps DST out of the count.
+const localDayIndex = (date: Date) =>
+  Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
+
+// Whole local days until a day-unit window resets; undefined when not a future day.
+const remainingDays = (label: string, resetsAt: number, now: Date) => {
+  if (!/^\d+d$/.test(label)) return undefined;
+  const days = localDayIndex(new Date(resetsAt * 1000)) - localDayIndex(now);
+  return days >= 1 ? days : undefined;
 };
 
+const describeReset = (window: UsageWindow, now: Date) => {
+  if (window.resetsAt === undefined) return "";
+  const days = remainingDays(window.label, window.resetsAt, now);
+  const [date, time] = formatResetAt(window.resetsAt).split(" ");
+  const resetDay = days === undefined ? date : `あと${days}日`;
+  return ` ↻${resetDay} ${time}`;
+};
+
+const describeWindow = (window: UsageWindow, now: Date) =>
+  `${window.label} ${Math.round(window.remainingPercent)}%${
+    describeReset(window, now)
+  }`;
+
 // Display-only: Claude's 5h window is hidden; the source row keeps it.
-export const describeUsageRow = (row: UsageRow): string => {
+export const describeUsageRow = (
+  row: UsageRow,
+  now: Date = new Date(),
+): string => {
   if (row.status !== "ok") {
     return `${LABELS[row.provider]}: ${STATE_TEXT[row.status]}`;
   }
@@ -115,7 +137,9 @@ export const describeUsageRow = (row: UsageRow): string => {
   );
   return windows.length === 0
     ? `${LABELS[row.provider]}: ${STATE_TEXT.unknown}`
-    : `${LABELS[row.provider]}: ${windows.map(describeWindow).join(" · ")}`;
+    : `${LABELS[row.provider]}: ${
+      windows.map((window) => describeWindow(window, now)).join(" · ")
+    }`;
 };
 
 // One joined line so narrow widths wrap rather than hide a provider.
@@ -123,9 +147,10 @@ export const renderUsageLines = (
   rows: readonly UsageRow[],
   width: number,
   theme: DimTheme,
+  now: Date = new Date(),
 ) =>
   rows.length === 0 ? [] : wrapTextWithAnsi(
-    theme.fg("dim", rows.map((row) => describeUsageRow(row)).join(" │ ")),
+    theme.fg("dim", rows.map((row) => describeUsageRow(row, now)).join(" │ ")),
     width,
   );
 
