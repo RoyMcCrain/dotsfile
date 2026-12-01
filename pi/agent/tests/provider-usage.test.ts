@@ -103,7 +103,8 @@ test("each window shows its own known reset time", () => {
   });
 
   // Act
-  const text = describeUsageRow(row);
+  const now = new Date((secondaryReset + 86_400) * 1000);
+  const text = describeUsageRow(row, now);
 
   // Assert
   assertEquals(
@@ -145,7 +146,7 @@ test("Claude 5h is hidden from the display while the source row keeps it", () =>
     status: "ok",
     windows: [
       { label: "5h", remainingPercent: 77 },
-      { label: "7d", remainingPercent: 44, resetsAt: 1_763_900_000 },
+      { label: "7d", remainingPercent: 44 },
     ],
   };
   const original = structuredClone(row);
@@ -154,10 +155,7 @@ test("Claude 5h is hidden from the display while the source row keeps it", () =>
   const text = describeUsageRow(row);
 
   // Assert
-  assertEquals(
-    text,
-    `Claude 残り: 7d 44% ↻${formatResetAt(1_763_900_000)}`,
-  );
+  assertEquals(text, "Claude 残り: 7d 44%");
   assertEquals(row, original);
 });
 
@@ -176,38 +174,59 @@ test("a Claude row with only a hidden 5h window shows unknown", () => {
   assertEquals(text, "Claude 残り: 不明");
 });
 
-test("Codex and Claude share one line when the width allows it", () => {
+test("Codex and Claude share one line with each weekly reset's local day countdown and time", () => {
   // Arrange
-  const codexReset = 1_763_340_000;
-  const claudeReset = 1_763_900_000;
+  const now = new Date(2026, 11, 1, 22);
+  const codexShortReset = new Date(2026, 11, 2, 3).getTime() / 1000;
+  const codexWeeklyReset = new Date(2026, 11, 2, 0, 30).getTime() / 1000;
+  const claudeWeeklyReset = new Date(2026, 11, 5, 9).getTime() / 1000;
   const rows: UsageRow[] = [
     toCodexRow({
-      primary: { usedPercent: 18, windowDurationMins: 300 },
+      primary: {
+        usedPercent: 18,
+        windowDurationMins: 300,
+        resetsAt: codexShortReset,
+      },
       secondary: {
         usedPercent: 36,
         windowDurationMins: 10_080,
-        resetsAt: codexReset,
+        resetsAt: codexWeeklyReset,
       },
     }),
     {
       provider: "Claude",
       status: "ok",
       windows: [
-        { label: "5h", remainingPercent: 77, resetsAt: 1_763_340_000 },
-        { label: "7d", remainingPercent: 44, resetsAt: claudeReset },
+        { label: "5h", remainingPercent: 77, resetsAt: codexShortReset },
+        { label: "7d", remainingPercent: 44, resetsAt: claudeWeeklyReset },
       ],
     },
   ];
 
   // Act
-  const lines = renderUsageLines(rows, 200, theme);
+  const lines = renderUsageLines(rows, 200, theme, now);
 
   // Assert
   assertEquals(lines, [
-    `Codex 残り: 5h 82% · 7d 64% ↻${
-      formatResetAt(codexReset)
-    } │ Claude 残り: 7d 44% ↻${formatResetAt(claudeReset)}`,
+    `Codex 残り: 5h 82% ↻${
+      formatResetAt(codexShortReset)
+    } · 7d 64% ↻あと1日 00:30 │ Claude 残り: 7d 44% ↻あと4日 09:00`,
   ]);
+});
+
+test("a same-day weekly reset keeps the clock time", () => {
+  // Arrange
+  const now = new Date(2026, 11, 1, 22);
+  const resetsAt = new Date(2026, 11, 1, 23).getTime() / 1000;
+  const row = toCodexRow({
+    secondary: { usedPercent: 36, windowDurationMins: 10_080, resetsAt },
+  });
+
+  // Act
+  const text = describeUsageRow(row, now);
+
+  // Assert
+  assertEquals(text, "Codex 残り: 7d 64% ↻12/01 23:00");
 });
 
 test("a failed provider stays visible beside a healthy one on the shared line", () => {
