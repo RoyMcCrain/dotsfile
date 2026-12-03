@@ -240,7 +240,11 @@ test("expanded long task title can be scrolled to its final wrapped line", () =>
   equal(view.render(20).some((line) => line.includes("UNIQUE_END")), true);
 });
 
-test("paused activity selection survives history shifts and resumes following at End", () => {
+test.each([
+  ["Home/End", "\u001b[H", "\u001b[F"],
+  ["g/G", "g", "G"],
+  ["Kitty g/G", "\u001b[103u", "\u001b[103;2u"],
+])("%s jumps to the oldest and latest activity", (_name, first, last) => {
   let clock = Date.parse(at(3));
   let history: TimelineRecord[] = [0, 1, 2, 3].map((second) => ({
     at: at(second),
@@ -258,32 +262,28 @@ test("paused activity selection survives history shifts and resumes following at
     getLive: () => new Map(),
     now: () => clock,
   });
+  const selectedRow = () => view.render(50).find((line) => line.includes("▶"));
   view.render(50);
   view.handleInput("tui.select.up");
-  const selected = view.render(50).find((line) => line.includes("▶"));
+  const selected = selectedRow();
   clock = Date.parse(at(4));
-  equal(view.render(50).find((line) => line.includes("▶")), selected);
+  equal(selectedRow(), selected);
   history = [history[1]!, history[2]!, history[3]!, {
     at: at(4),
     kind: "tool-start",
     toolId: "tool-4",
     tool: "read",
   }];
-  view.render(50);
-  equal(view.render(50).find((line) => line.includes("▶")), selected);
-  view.handleInput("\u001b[F");
-  history = [...history, {
-    at: at(5),
-    kind: "tool-start",
-    toolId: "tool-5",
-    tool: "read",
-  }];
-  equal(
-    view.render(50).some((line) =>
-      line.includes("09:00:05") && line.includes("▶")
-    ),
-    true,
-  );
+  equal(selectedRow(), selected);
+
+  view.handleInput(last);
+  view.handleInput(first);
+  history.push({ at: at(5), kind: "note", note: "new activity" });
+  equal(selectedRow()?.includes("09:00:01"), true, "oldest stays selected");
+  view.handleInput(last);
+  equal(selectedRow()?.includes("09:00:05"), true, "latest is selected");
+  history.push({ at: at(6), kind: "note", note: "newer activity" });
+  equal(selectedRow()?.includes("09:00:06"), true, "new activity is followed");
 });
 
 test("late activity details start at their head, stay anchored on arrival, and End follows", () => {
@@ -361,6 +361,83 @@ test("narrow frames retain their configured row count when details are short", (
   view.handleInput("tui.select.confirm");
   equal(view.render(20).length, 6);
   equal(view.render(20).every((line) => visibleWidth(line) <= 20), true);
+});
+
+test("slash searches activity without treating typed g as a jump, then g/G navigate matches", () => {
+  const history: TimelineRecord[] = [
+    ...["grep", "grip", "pipe"].map((tool, index) => ({
+      at: at(index),
+      kind: "tool-end" as const,
+      toolId: `id-${index}`,
+      tool,
+      outcome: "ok" as const,
+    })),
+    { at: at(3), kind: "note", note: "graph roadmap" },
+  ];
+  const view = createTimelineView({
+    tui: { terminal: { rows: 10 }, requestRender() {} } as never,
+    theme: { fg: (_style: string, text: string) => text } as never,
+    keys: { matches: (data, key) => data === key },
+    done() {},
+    getTasks: () => [],
+    getHistory: () => history,
+    getLive: () => new Map(),
+    now: () => Date.parse(at(4)),
+  });
+  view.handleInput("3");
+  view.handleInput("/");
+  view.handleInput("g");
+  view.handleInput("P");
+  const searching = view.render(60);
+  equal(searching.some((line) => line.includes("grep")), true);
+  equal(searching.some((line) => line.includes("grip")), true);
+  equal(searching.some((line) => line.includes("pipe")), false);
+  equal(searching.some((line) => line.includes("graph roadmap")), false);
+  view.handleInput("tui.select.confirm");
+  view.handleInput("g");
+  equal(
+    view.render(60).find((line) => line.includes("▶"))?.includes("grep"),
+    true,
+  );
+  view.handleInput("G");
+  equal(
+    view.render(60).find((line) => line.includes("▶"))?.includes("grip"),
+    true,
+  );
+});
+
+test("search escape restores the committed query and empty commit clears it", () => {
+  const history: TimelineRecord[] = ["alpha", "beta"].map((note, index) => ({
+    at: at(index),
+    kind: "note",
+    note,
+  }));
+  const view = createTimelineView({
+    tui: { terminal: { rows: 10 }, requestRender() {} } as never,
+    theme: { fg: (_style: string, text: string) => text } as never,
+    keys: { matches: (data, key) => data === key },
+    done() {},
+    getTasks: () => [],
+    getHistory: () => history,
+    getLive: () => new Map(),
+    now: () => Date.parse(at(3)),
+  });
+  view.handleInput("/");
+  view.handleInput("a");
+  view.handleInput("l");
+  view.handleInput("tui.select.confirm");
+  view.handleInput("/");
+  view.handleInput("z");
+  equal(view.render(60).some((line) => line.includes("検索結果なし")), true);
+  equal(view.render(112).some((line) => line.includes("検索結果なし")), true);
+  view.handleInput("tui.select.cancel");
+  equal(view.render(60).some((line) => line.includes("alpha")), true);
+  equal(view.render(60).some((line) => line.includes("beta")), false);
+  view.handleInput("/");
+  view.handleInput("\u007f");
+  view.handleInput("\u007f");
+  view.handleInput("tui.select.confirm");
+  equal(view.render(60).some((line) => line.includes("beta")), true);
 });
 
 test("end-only retained span uses its exact tool identity and unknown duration", () => {

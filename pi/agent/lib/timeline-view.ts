@@ -1,5 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import {
+  fuzzyMatch,
+  Input,
   type Keybinding,
   matchesKey,
   truncateToWidth,
@@ -250,6 +252,9 @@ type ViewState = {
   taskIndex: number;
   expanded?: string;
   detailOffset: number;
+  searchQuery: string;
+  activeQuery: string;
+  editingSearch: boolean;
 };
 const matchesFilter = (item: Activity, filter: number) => {
   if (filter === 1) return true;
@@ -391,6 +396,9 @@ const activityRows = (
   theme: Theme,
   width: number,
 ) => {
+  if (!items.length && state.activeQuery) {
+    return [theme.fg("dim", "検索結果なし")];
+  }
   const expanded = visibleActivityRows(items, state, width);
   if (expanded) {
     const item = items.find((entry) => entry.key === state.expanded);
@@ -515,11 +523,24 @@ const screenFrame = (
     `╰${"─".repeat(Math.max(0, layout.width - 2))}╯`,
   ].slice(0, layout.rows);
 };
+const timelineChrome = (
+  state: ViewState,
+  input: Input,
+  width: number,
+) =>
+  state.editingSearch
+    ? `/ ${input.render(Math.max(1, width - 2))[0] ?? ""}`
+    : `${state.pane === "tasks" ? "計画" : "活動"} · 追従 ${
+      state.follow ? "ON" : "OFF"
+    } · Esc 閉じる · Enter 詳細/戻る · / 検索${
+      state.searchQuery ? ` · 検索: ${state.searchQuery}` : ""
+    }`;
 const composeScreen = (
   width: number,
   data: TimelineData,
   context: RenderContext,
   state: ViewState,
+  input: Input,
 ) => {
   const rows = Math.max(1, context.tui.terminal.rows);
   const border = width >= 34 && rows >= 7;
@@ -543,11 +564,9 @@ const composeScreen = (
     } · 履歴内失敗 ${failures}`,
     innerWidth,
   );
-  const pane = state.pane === "tasks" ? "計画" : "活動";
-  const controls = `${pane} · 追従 ${
-    state.follow ? "ON" : "OFF"
-  } · Esc 閉じる · Enter 詳細/戻る`;
-  const filters = `Tab ↑↓/PgUp/PgDn · 1全て 2計画・メモ 3実行 4失敗 · Home/End`;
+  const controls = timelineChrome(state, input, innerWidth);
+  const filters =
+    `Tab ↑↓/PgUp/PgDn · g/G · 1全て 2計画・メモ 3実行 4失敗 · Home/End`;
   const body = width >= 90
     ? wideBody(data, context, state, layout)
     : narrowBody(data, context, state, layout);
@@ -654,9 +673,21 @@ const navigate = (data: string, context: NavigationContext) => {
   }
   navigateActivity(items, state, action, page);
 };
-const filteredItems = (context: RenderContext, state: ViewState) =>
-  projectActivity(context.getHistory(), context.now(), context.getLive())
-    .filter((item) => matchesFilter(item, state.filter));
+const filteredItems = (
+  context: RenderContext,
+  state: ViewState,
+  input: Input,
+) => {
+  const query = (state.editingSearch ? input.getValue() : state.searchQuery)
+    .trim();
+  state.activeQuery = query;
+  return projectActivity(context.getHistory(), context.now(), context.getLive())
+    .filter((item) =>
+      matchesFilter(item, state.filter) &&
+      (!query ||
+        fuzzyMatch(query, `${item.title} ${item.details.join(" ")}`).matches)
+    );
+};
 const clampExpanded = (
   tasks: TimelineTask[],
   items: Activity[],
@@ -716,10 +747,13 @@ const jumpInput = (
   data: string,
   context: RenderContext,
   state: ViewState,
+  input: Input,
 ) => {
-  if (!matchesKey(data, "home") && !matchesKey(data, "end")) return false;
-  const items = filteredItems(context, state);
-  const toEnd = matchesKey(data, "end");
+  const toEnd = matchesKey(data, "end") || matchesKey(data, "shift+g");
+  if (!toEnd && !matchesKey(data, "home") && !matchesKey(data, "g")) {
+    return false;
+  }
+  const items = filteredItems(context, state, input);
   state.selectedKey = toEnd ? items.at(-1)?.key : items[0]?.key;
   state.follow = toEnd;
   state.expanded = undefined;
@@ -735,31 +769,74 @@ export const createTimelineView = (options: TimelineViewOptions) => {
     follow: true,
     taskIndex: 0,
     detailOffset: 0,
+    searchQuery: "",
+    activeQuery: "",
+    editingSearch: false,
   };
+  const searchInput = new Input();
+  let focused = false;
   return {
+    set focused(value: boolean) {
+      focused = value;
+      searchInput.focused = value && state.editingSearch;
+    },
+    get focused() {
+      return focused;
+    },
     render(width: number) {
       const tasks = options.getTasks();
-      const items = filteredItems(context, state);
+      searchInput.focused = focused && state.editingSearch;
+      const items = filteredItems(context, state, searchInput);
       clampSelection(tasks, items, state);
       if (state.follow && state.pane === "activity" && items.length) {
         state.selectedKey = items.at(-1)!.key;
       }
       const data = { tasks, items };
-      return composeScreen(width, data, context, state);
+      return composeScreen(width, data, context, state, searchInput);
     },
     handleInput(data: string) {
+      if (state.editingSearch) {
+        if (matchesKey(data, "ctrl+c")) {
+          options.done();
+          return;
+        }
+        if (keys.matches(data, "tui.select.confirm")) {
+          state.searchQuery = searchInput.getValue().trim();
+          state.editingSearch = false;
+        } else if (keys.matches(data, "tui.select.cancel")) {
+          searchInput.setValue(state.searchQuery);
+          state.editingSearch = false;
+        } else {
+          searchInput.handleInput(data);
+        }
+        tui.requestRender();
+        return;
+      }
       if (closeInput(data, options)) return;
+      if (matchesKey(data, "/")) {
+        state.pane = "activity";
+        state.expanded = undefined;
+        state.detailOffset = 0;
+        state.follow = false;
+        state.editingSearch = true;
+        searchInput.setValue(state.searchQuery);
+        tui.requestRender();
+        return;
+      }
       if (paneInput(data, state, keys)) {
         tui.requestRender();
         return;
       }
-      if (filterInput(data, state) || jumpInput(data, context, state)) {
+      if (
+        filterInput(data, state) ||
+        jumpInput(data, context, state, searchInput)
+      ) {
         tui.requestRender();
         return;
       }
       navigate(data, {
         tasks: options.getTasks(),
-        items: filteredItems(context, state),
+        items: filteredItems(context, state, searchInput),
         state,
         keys,
         page: Math.max(1, tui.terminal.rows - 6),
