@@ -838,7 +838,7 @@ EOF
 		[ "$status" -ne 0 ]
 		[[ "$output" == *"unknown model role"* ]]
 	done
-	jq -e '(.providers | keys | sort) == ["openai"] and (.providers.openai.modelOverrides | keys | sort) == ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol"]' "$BATS_TEST_DIRNAME/../models.json" >/dev/null
+	jq -e '(.providers | keys | sort) == ["openai"] and (.providers.openai.modelOverrides | keys | sort) == ["gpt-6.1-sol", "gpt-6.2-sol"]' "$BATS_TEST_DIRNAME/../models.json" >/dev/null
 	for role in review.codex impl.default impl.haiku impl.luna impl.muse review.claude research.xai; do
 		run "$RESOLVER" "$role"
 		[ "$status" -eq 0 ]
@@ -967,6 +967,6 @@ EOF
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" codex.default
 	[ "$status" -eq 0 ]
 	[ "$output" = "$codex_id" ]
-	jq -e --arg id "$codex_id" --arg sol "gpt-6.1-sol" '(.providers.openai.modelOverrides[$id].contextWindow == 500000) and (.providers.openai.modelOverrides[$sol].contextWindow == 500000)' "$real_models" >/dev/null
+	jq -e --arg id "$codex_id" --arg sol "gpt-6.1-sol" '(.providers.openai.modelOverrides | has($id) | not) and (.providers.openai.modelOverrides[$sol].contextWindow == 500000)' "$real_models" >/dev/null
 	jq -e '[.. | strings | select(startswith("openai-codex/"))] | length == 0' "$real_catalog" >/dev/null
 }
