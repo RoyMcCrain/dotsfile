@@ -5,14 +5,14 @@ set -euo pipefail
 show_help() {
   echo "🚀 ハイレゾの最適化ツール 🚀"
   echo "使用方法: $0 対象ファイル"
-  echo "ffmpegを使用して、ハイレゾのFLACファイルを24bit/48kHzに変換します"
+  echo "ffmpegでFLACを24bit/48kHz・圧縮レベル8に変換します"
   exit 1
 }
 
 # FFmpeg存在チェック（シンプル版）
 if ! command -v ffmpeg >/dev/null 2>&1; then
-    echo "エラー: ffmpegがインストールされていません" >&2
-    exit 1
+  echo "エラー: ffmpegがインストールされていません" >&2
+  exit 1
 fi
 
 # ヘルプオプションのチェック
@@ -23,7 +23,7 @@ for arg in "$@"; do
 done
 
 for file in *.flac; do
-  ffmpeg -i "$file" -c:a flac -sample_fmt s32 -ar 48000 -bits_per_raw_sample 24 "${file%.*}_24bit_48kHz.flac"
+  ffmpeg -i "$file" -c:a flac -compression_level 8 -sample_fmt s32 -ar 48000 -bits_per_raw_sample 24 "${file%.*}_24bit_48kHz.flac"
 done
 
 # 元のファイルを削除

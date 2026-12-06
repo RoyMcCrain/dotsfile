@@ -104,7 +104,7 @@ copy_art() {
 	done
 }
 
-# convert_24_48 SRC DST: resample to 24-bit/48 kHz, keeping channels and metadata.
+# Use fast compression for the temporary resample; the final FLAC uses level 8.
 convert_24_48() {
 	ffmpeg -nostdin -n -v error -xerror -i "$1" \
 		-map 0:a:0 -map '0:v?' -map_metadata 0 \
