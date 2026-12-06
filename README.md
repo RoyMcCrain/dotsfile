@@ -4,6 +4,8 @@
 
 初回セットアップは [SETUP.md](SETUP.md) を参照。
 
+FLAC アルバムの変換手順は [docs/flac-workflow.md](docs/flac-workflow.md) を参照。
+
 ## devbox
 
 https://www.jetify.com/devbox/docs/installing_devbox/
