@@ -1,10 +1,10 @@
 import { type ExtensionAPI, ModelRuntime } from "@earendil-works/pi-coding-agent";
 
-const astraModel = /^gpt-\d+(?:\.\d+)*-astra(?:-|$)/u;
+const openaiContextModel = /^gpt-\d+(?:\.\d+)*-(?:astra|sol)(?:-|$)/u;
 
-const withAstraContext = <T extends { id: string; type?: string }>(model: T) => {
+const withOpenAIContext = <T extends { id: string; type?: string }>(model: T) => {
   if (model.type && model.type !== "chat") return model;
-  if (!astraModel.test(model.id)) return model;
+  if (!openaiContextModel.test(model.id)) return model;
   return { ...model, contextWindow: 500_000 };
 };
 
@@ -16,7 +16,7 @@ export default async (pi: ExtensionAPI) => {
 
   pi.registerProvider({
     ...provider,
-    getModels: () => provider.getModels().map(withAstraContext),
-    getAllModels: () => (provider.getAllModels?.() ?? provider.getModels()).map(withAstraContext),
+    getModels: () => provider.getModels().map(withOpenAIContext),
+    getAllModels: () => (provider.getAllModels?.() ?? provider.getModels()).map(withOpenAIContext),
   });
 };

@@ -76,9 +76,9 @@ Use Pi's built-in subscription flow when possible:
 /model
 ```
 
-The default model is stored in `settings.json` (`defaultProvider` /
-`defaultModel`). Pi rewrites those keys whenever you switch with `/model`, so
-treat them as runtime state, not as configuration to hand-edit.
+In `/model`, highlight a model and press `Ctrl+S` to save it as the default for
+new sessions (`defaultProvider` and `defaultModel` in `settings.json`).
+Resuming a session restores its previously selected model.
 
 ### Model roles (single source of truth)
 
@@ -128,7 +128,7 @@ To move to a new model version, update `model-roles.json` (role model IDs,
 `reviewLevels` tier models, and role labels). Skills pick it up immediately because
 `run_pi_review.sh --role ROLE` resolves Pi models through the same catalog.
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
-(`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Sol :xhigh + Sonnet :high;
+(`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Sonnet :high;
 L2 uses Astra :max + Opus :max. Catalog is the sole source of exact model IDs.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).
 Each reviewer retries once after failure or timeout.
@@ -144,16 +144,15 @@ authentication. The resolver does not manage or check that scope. `--apply` and
 `--check` synchronize/check only the model of an existing live Codex config;
 changing Pi roles takes effect on resolution and does not require syncing settings.
 
-`modelOverrides` in `models.json` retains the 500K context overrides for Sol
-models only; Astra context is handled by `extensions/astra-context.ts` for all
-OpenAI GPT Astra versions and variants (including healthcare models and
-snapshots), without pinning exact Astra IDs in the catalog. Pi auto-compacts
-when `contextTokens > contextWindow - reserveTokens`; with 500K and the existing
-50K reserve, compaction begins above 450K. This Pi-side context limit is
-separate from the backend's actual context capacity. The standalone parallel
-review runner disables extension discovery, so it explicitly loads this
-extension for Astra models when present; isolated review remains compatible
-when the extension is absent.
+`extensions/openai-context.ts` sets a 500K context window for all OpenAI GPT
+Astra and Sol chat models, including healthcare variants and snapshots. New
+versions do not need entries in `models.json`. With the 50K reserve in
+`settings.json`, Pi starts auto-compaction above 450K tokens. This setting
+does not change the backend's actual capacity.
+
+The isolated review runner disables extension discovery, so it explicitly
+loads this extension for Astra and Sol when present. Without the extension,
+Pi uses its normal model settings.
 
 `--apply` / `--check` cover only the model in an existing live Codex config:
 

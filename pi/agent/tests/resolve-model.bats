@@ -838,7 +838,6 @@ EOF
 		[ "$status" -ne 0 ]
 		[[ "$output" == *"unknown model role"* ]]
 	done
-	jq -e '(.providers | keys | sort) == ["openai"] and (.providers.openai.modelOverrides | keys | sort) == ["gpt-6.1-sol", "gpt-6.2-sol"]' "$BATS_TEST_DIRNAME/../models.json" >/dev/null
 	for role in review.codex impl.default impl.haiku impl.luna impl.muse review.claude research.xai; do
 		run "$RESOLVER" "$role"
 		[ "$status" -eq 0 ]
@@ -903,13 +902,13 @@ EOF
 			claude="${claude%%$'	'*}"
 			case "$level" in
 			1)
-				[ "$codex" = "openai/gpt-6.1-sol:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-5-5:high" ]
-				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.1-sol:xhigh\t600\t600')" ]
+				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-5-5:high" ]
+				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:xhigh\t600\t600')" ]
 				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-5-5:high\t600\t600')" ]
 				;;
 			2)
-				[ "$codex" = "openai/gpt-6.2-astra:max" ] && [ "$claude" = "claude-code/claude-opus-5-5:max" ]
-				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.2-astra:max\t600\t900')" ]
+				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-opus-5-5:max" ]
+				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:max\t600\t900')" ]
 				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-opus-5-5:max\t600\t900')" ]
 				;;
 			esac
@@ -954,19 +953,17 @@ EOF
 
 @test "Astra default and standalone Codex role remain separate from review tiers" {
 	local real_catalog="$BATS_TEST_DIRNAME/../model-roles.json"
-	local real_models="$BATS_TEST_DIRNAME/../models.json"
 	local codex_id
 	codex_id=$(jq -r '.roles["codex.default"].id' "$real_catalog")
 	[ "$codex_id" = "gpt-6-astra" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" review.codex
 	[ "$status" -eq 0 ]
-	[ "$output" = "openai/gpt-6-astra:high" ]
+	[ "$output" = "openai/gpt-6.3-astra:high" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" --label review.codex
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"High"* ]]
+	[ "$output" = "Codex GPT-6.3 Astra High" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" codex.default
 	[ "$status" -eq 0 ]
 	[ "$output" = "$codex_id" ]
-	jq -e --arg id "$codex_id" --arg sol "gpt-6.1-sol" '(.providers.openai.modelOverrides | has($id) | not) and (.providers.openai.modelOverrides[$sol].contextWindow == 500000)' "$real_models" >/dev/null
 	jq -e '[.. | strings | select(startswith("openai-codex/"))] | length == 0' "$real_catalog" >/dev/null
 }

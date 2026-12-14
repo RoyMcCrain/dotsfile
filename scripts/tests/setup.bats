@@ -86,6 +86,18 @@ run_setup() { env -i HOME="$HOME_FIXTURE" PATH="$PATH" bash "$REPO/scripts/build
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/sample/data")" = 'ordinary user data' ]
 }
 
+@test 'setup retires only dangling Pi models link targeting this repository' {
+	local config="$HOME_FIXTURE/.pi/agent/models.json"
+	mkdir -p "$HOME_FIXTURE/.pi/agent"
+	ln -s "$(realpath "$REPO")/pi/agent/models.json" "$config"
+	run_setup
+	[ ! -L "$config" ]
+
+	ln -s "$TEST_ROOT/other/models.json" "$config"
+	run_setup
+	[ "$(readlink "$config")" = "$TEST_ROOT/other/models.json" ]
+}
+
 @test 'real shared skill data is backed up outside discovery and repeated setup is idempotent' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills/sample" "$HOME_FIXTURE/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review"
 	printf 'old sample skill\n' >"$HOME_FIXTURE/.agents/skills/sample/SKILL.md"
