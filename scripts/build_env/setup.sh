@@ -47,7 +47,7 @@ link_shared_skills() {
 			link_managed "$effective_source" "$HOME/.codex/skills/$name"
 		fi
 	done <<<"$shared_skill_inventory_text"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key; do
 		# Retired names should not remove foreign links or real user data.
 		for root in "$HOME/.agents/skills" "$HOME/.codex/skills"; do
 			[[ -L "$root/$name" && $(readlink "$root/$name") == "$BASE_DIR/skills/$name" ]] && rm -- "$root/$name"
@@ -103,11 +103,11 @@ for spec in \
 	link_managed "${spec%%:*}" "${spec#*:}"
 done
 if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
-	link_managed "$BASE_DIR/scripts/wsl/bitwarden-ssh-agent.service" "$HOME/.config/systemd/user/bitwarden-ssh-agent.service"
+	link_managed "$BASE_DIR/scripts/wsl/1password-ssh-agent.service" "$HOME/.config/systemd/user/1password-ssh-agent.service"
 	if ! systemctl --user daemon-reload; then
-		say 'warning: systemd user daemon-reload failed; start manually with: systemctl --user daemon-reload && systemctl --user enable --now bitwarden-ssh-agent.service' >&2
-	elif ! systemctl --user enable --now bitwarden-ssh-agent.service; then
-		say 'warning: unable to enable/start the WSL bridge; retry manually with: systemctl --user enable --now bitwarden-ssh-agent.service' >&2
+		say 'warning: systemd user daemon-reload failed; start manually with: systemctl --user daemon-reload && systemctl --user enable --now 1password-ssh-agent.service' >&2
+	elif ! systemctl --user enable --now 1password-ssh-agent.service; then
+		say 'warning: unable to enable/start the WSL bridge; retry manually with: systemctl --user enable --now 1password-ssh-agent.service' >&2
 	fi
 fi
 

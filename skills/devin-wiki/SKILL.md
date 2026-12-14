@@ -23,7 +23,7 @@ Pi から Claude Code 経由で **Devin MCP（読み取り専用）** に委譲�
 
 ## 接続前提
 
-実行前に Claude Code 側で Devin MCP が **Connected** であること。未接続時は `DEVIN_API_KEY` / Devin MCP 接続を復旧してから再実行。秘密値は表示しない。
+実行前に Claude Code 側で Devin MCP が **Connected** であること。1Password の Devin 環境を使う場合は、秘密ではない単一の環境 ID を `DEVIN_ENV_ID` に設定する（設定時は接続確認と本実行のすべてを `op run` 経由で行う）。未接続・`op` 失敗時に通常の Claude 実行へフォールバックしない。秘密値は表示しない。
 
 ## 実行
 

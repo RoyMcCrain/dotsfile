@@ -1,15 +1,14 @@
-# SSH 鍵は Bitwarden Desktop の SSH agent で管理する（秘密鍵をディスクに置かない）
-# 利用には Bitwarden Desktop の起動 + vault アンロックが必要
-# socket が存在する Match だけが成立するので macOS / WSL2 で共用できる
+# 1Password SSH agent で署名する。gcloud 用に残す秘密鍵はパスフレーズで暗号化する
+# socket が存在する Match だけが成立する
 
-# macOS: Bitwarden Desktop が直接 socket を公開する
-Match exec "test -S ~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"
-    IdentityAgent ~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock
+# macOS: 1Password Desktop が公式 socket を公開する
+Match exec "/bin/sh -c 'test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\"'"
+    IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
-# WSL2: systemd user service (bitwarden-ssh-agent.service) が
+# WSL2: systemd user service (1password-ssh-agent.service) が
 # Windows 側の named pipe を socat + npiperelay で中継する
 # IdentitiesOnly + 公開鍵指定で、vault内の他デバイスの鍵ではなくWSL用の鍵を使う
-Match exec "test -S ~/.bitwarden-ssh-agent.sock"
-    IdentityAgent ~/.bitwarden-ssh-agent.sock
+Match exec "/bin/sh -c 'test -S \"$HOME/.1password-ssh-agent.sock\"'"
+    IdentityAgent ~/.1password-ssh-agent.sock
     IdentityFile ~/.ssh/id_ed25519_wsl.pub
     IdentitiesOnly yes

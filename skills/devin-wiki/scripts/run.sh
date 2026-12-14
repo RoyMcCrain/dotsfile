@@ -14,17 +14,17 @@ Read the user request from stdin. Diagnostics go to stderr; delegated answer goe
 EOF
 }
 
-CLAUDE_BIN="${CLAUDE_BIN:-claude}"
+CLAUDE_CMD=("${CLAUDE_BIN:-claude}")
 DISALLOWED_TOOLS="mcp__devin__generate_wiki"
 
 require_devin_connected() {
 	local list_output get_output
 
-	if ! list_output=$("$CLAUDE_BIN" mcp list 2>&1); then
+	if ! list_output=$("${CLAUDE_CMD[@]}" mcp list 2>&1); then
 		die "Devin MCP connection check failed (claude mcp list). Restore DEVIN_API_KEY or reconnect Devin MCP in Claude Code, then verify Connected."
 	fi
 
-	if ! get_output=$("$CLAUDE_BIN" mcp get devin 2>&1); then
+	if ! get_output=$("${CLAUDE_CMD[@]}" mcp get devin 2>&1); then
 		die "Devin MCP connection check failed (claude mcp get devin). Restore DEVIN_API_KEY or reconnect Devin MCP in Claude Code, then verify Connected."
 	fi
 
@@ -95,6 +95,12 @@ main() {
 		die "empty request"
 	fi
 
+	if [[ -n "${DEVIN_ENV_ID:-}" ]]; then
+		[[ "$DEVIN_ENV_ID" =~ ^[a-zA-Z0-9_-]+$ ]] || die "invalid DEVIN_ENV_ID (expected one environment ID)"
+		unset DEVIN_API_KEY
+		CLAUDE_CMD=(op run --environment "$DEVIN_ENV_ID" -- "${CLAUDE_CMD[@]}")
+	fi
+
 	require_devin_connected
 
 	local allowed_tools task_instructions
@@ -122,7 +128,7 @@ Constraints:
 User request:
 EOF
 		printf '%s\n' "$user_request"
-	} | "$CLAUDE_BIN" -p \
+	} | "${CLAUDE_CMD[@]}" -p \
 		--permission-mode bypassPermissions \
 		--model sonnet \
 		--no-session-persistence \

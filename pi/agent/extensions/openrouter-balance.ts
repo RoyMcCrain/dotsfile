@@ -45,8 +45,8 @@ export default function openRouterBalance(pi: ExtensionAPI) {
       if (options?.notify && ctx.hasUI) {
         ctx.ui.notify(
           `${OPEN_ROUTER_MANAGEMENT_ENV} が設定されていません。` +
-            "Bitwarden の open-router-management-key を sync-key で読み込み、" +
-            "その fish シェルから Pi を再起動してください。",
+            "1Password Environment を使い、" +
+            "op run --environment <ID> -- pi で起動し直してください。",
           "warning",
         );
       }

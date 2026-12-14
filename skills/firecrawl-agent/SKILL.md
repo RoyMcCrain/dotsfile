@@ -3,11 +3,12 @@ name: firecrawl-agent
 description: |
   AI-powered autonomous data extraction that navigates complex sites and returns structured JSON. Use this skill when the user wants structured data from websites, needs to extract pricing tiers, product listings, directory entries, or any data as JSON with a schema. Triggers on "extract structured data", "get all the products", "pull pricing info", "extract as JSON", or when the user provides a JSON schema for website data. More powerful than simple scraping for multi-page structured extraction.
 allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
 
 # firecrawl agent
+
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
 
 AI-powered autonomous extraction. The agent navigates sites and extracts structured data (takes 2-5 minutes).
 

@@ -70,36 +70,83 @@ codex/         → ~/.codex/                   # AGENTS.md, instructions.md
 antigravity/   → ~/.gemini/antigravity-cli/  # AGENTS.md, instructions.md (旧 Gemini CLI)
 ```
 
-## Bitwarden
+## 1Password CLI
 
-パスワード/シークレット管理。CLI (`bw`) は `devbox/devbox.json` で管理。
+### 初期設定（macOS）
 
-### vault のアンロック
+1Password Desktop と CLI 2.41.0 以降が必要です。CLI をインストールし、Desktop の **Settings > Developer > Integrate with 1Password CLI** を有効にします（SSH agent は別設定）。
 
-`bw-unlock` (fish function) でアンロックし、`BW_SESSION` をシェルに設定する。
-
-```fish
-bw-unlock              # マスターパスワード入力 → BW_SESSION を export
-bw list items --search github
-bw lock                # ロック
+```sh
+brew install --cask 1password-cli
+op --version
 ```
 
-### SSH 鍵管理（Desktop SSH Agent）
+### Environments
 
-SSH 秘密鍵はディスクに置かず、Bitwarden Desktop アプリの内蔵 SSH Agent で管理する。
+1. **Developer > View Environments > New environment** でプロジェクト・ステージ・ツールごとに Environment を作ります。
+2. **Import .env file** で `.env` を取り込むか、アプリで変数を追加します。既存の vault 項目や Keychain からは自動移行されません。
+3. **Manage environment > Copy environment ID** で ID（vault ID とは別）をコピーします。
 
-- アプリの設定で「SSH エージェント」を有効化するとソケットが生成される
-  ```
-  ~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock
-  ```
-- `ssh/config`（`~/.ssh/config` に symlink）の `IdentityAgent` でこのソケットを常用する。接続時に解決されるため、シェルや Bitwarden の起動順に依存しない
-- 鍵の追加は SSH キー型アイテムとして登録（既存鍵はファイルからインポート、または新規生成）
-- git/ssh 利用には **アプリ起動 + vault アンロック** が必要
+プロジェクトごとに、直下の `.envrc` に **ID だけ** を設定します。Fish の universal 変数は別の端末にも反映されるため、以前の共有設定があれば一度だけ `set -eU PROJECT_ENV_ID` で解除してください。
 
-新規鍵を GitHub に登録する例:
+```bash
+# .envrc
+export PROJECT_ENV_ID='<environment-id>'
+```
+
+`.envrc` はシェルスクリプトです。内容を確認し、信頼できる場合にだけ `direnv allow` を実行します。次のプロンプトで ID が反映されたら、例えば `API_KEY` を必要とするアプリは以下のように起動できます。
 
 ```fish
-ssh-add -L > /tmp/key.pub          # agent が供給する公開鍵を取得
-gh ssh-key add /tmp/key.pub --title "Bitwarden (MBP)"
-ssh -T git@github.com              # 疎通確認（アプリの承認ダイアログを承認）
+if test -n "$PROJECT_ENV_ID"
+    env -u API_KEY op run --environment "$PROJECT_ENV_ID" -- sh -c 'test -n "$API_KEY" && exec pnpm dev'
+end
 ```
+
+同名の変数は Environment が優先されます。ほかの変数は親から継承されるため、移行時は古いキーを持つ端末やエディタも再起動してください。動作確認後に元の平文 `.env` や Keychain キャッシュの要否を確認します。
+
+`op run` の出力マスクは完全ではありません。子孫プロセスにも値が渡り、同じユーザーの別プロセスから読まれる可能性があります。また、`op run -- …` は Fish 関数を経由しないため、`claude` のように関数でサンドボックスを適用するコマンドを直接指定しないでください。
+
+キーは用途別に分け、全エージェントへまとめて付与しないでください。
+
+| キー | 用途 |
+| --- | --- |
+| `FIRECRAWL_API_KEY` | 専用 Firecrawl runner（例: `~/.agents/skills/firecrawl-cli/scripts/run.sh --status`。`firecrawl --status` 相当） |
+| `DEVIN_API_KEY` | 必要な場合のみ専用 Devin runner（例: `~/.agents/skills/devin-wiki/scripts/run.sh ask`。質問は従来どおり stdin で渡す）または必要な MCP クライアント |
+| `OPEN_ROUTER_API_KEY` | 使用する推論 CLI のみ |
+| `OPEN_ROUTER_MANAGEMENT_KEY` | 任意の Pi 残高 extension（既定で無効）専用の別 Environment |
+
+Firecrawl / Devin は専用の ID だけを設定し、その端末からエージェントを起動し直します。プロジェクトごとに異なる場合は上記の `.envrc` に設定します。ID があるときだけ各 runner が `op run` を使います。ID 未設定なら従来の CLI 認証を使い、`op run` 失敗時は別の認証で再試行しません。
+
+```fish
+set -gx FIRECRAWL_ENV_ID '<firecrawl-id>'
+set -gx DEVIN_ENV_ID '<devin-id>'
+```
+
+既存 vault 項目を参照する場合に限り、`.env.op` に `API_KEY=op://Vault/item/field` のような参照を書き、`op run --env-file=./.env.op -- pnpm dev` を使えます。Local .env file が必要なら **Environment > Connect > Local .env file** を利用できます（macOS/Linux の FIFO）。承認後、1Password がロックされるまで他プロセスも読み取れます。並行アクセスや Vite の監視と相性が悪い場合があります。
+
+公式: [CLI run](https://developer.1password.com/docs/cli/reference/commands/run/) · [Environments](https://developer.1password.com/docs/environments/) · [Secrets と環境変数](https://developer.1password.com/docs/cli/secrets-environment-variables/) · [SSH agent](https://developer.1password.com/docs/ssh/get-started/)
+
+### SSH
+
+macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を有効化します（CLI 統合とは別設定）。`IdentityAgent` の公式ソケットは `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` です。
+
+#### gcloud IAP と Fleet（macOS）
+
+1. 業務用の鍵は組織が許可した保管庫でのみ扱います。Agent 対象の保管庫で [New Item → SSH Key → Add Private Key → Import a Key File](https://developer.1password.com/docs/ssh/manage-keys/#import-an-ssh-key) から `~/.ssh/google_compute_engine`（`.pub` でない方）を取り込み、保存します。
+2. `ssh-keygen -lf ~/.ssh/google_compute_engine.pub` と `env SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -l` で同じ SHA256 指紋を確認します。[`ssh-add` は `IdentityAgent` を参照しません](https://developer.1password.com/docs/ssh/agent/compatibility/#ssh-add)。
+3. 取り込んだだけでは元ファイルは暗号化されません。通常の [`gcloud compute ssh`](https://cloud.google.com/sdk/gcloud/reference/compute/ssh) は鍵ペアを確認するので、両ファイルを残し、手元で `ssh-keygen -p -f ~/.ssh/google_compute_engine` を実行します。新しい強いパスフレーズを安全に保管し、対話で入力してください。公開鍵は変わりません。
+4. 通常の IAP 接続を試し、Fleet の次回チェックで警告の解消を確認します。`UseKeychain` と `AddKeysToAgent` はファイルを暗号化する設定ではありません。
+
+#### WSL
+
+WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe` と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。既存利用者は旧 `bitwarden-ssh-agent.service` を事前に `systemctl --user disable --now bitwarden-ssh-agent.service` します。
+
+新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
+
+NAS 資格情報は自動同期されません。必要な場合に限り明示実行します。既存 `/etc/samba/creds-nas` に `0600` で保存されます。
+
+```bash
+scripts/wsl/sync_nas_credentials.sh '<vault-id>'
+```
+
+対象は `NAS SMB` 項目の username/password です。実行前に vault ID と対象を確認してください。

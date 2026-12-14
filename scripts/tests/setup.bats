@@ -58,7 +58,7 @@ if [[ ${SYSTEMCTL_FAIL:-} == "$*" ]]; then exit 1; fi
 exit 0
 EOF
 	mkdir -p "$REPO/scripts/wsl"
-	printf '[Unit]\nDescription=synthetic WSL bridge\n' >"$REPO/scripts/wsl/bitwarden-ssh-agent.service"
+	printf '[Unit]\nDescription=synthetic WSL bridge\n' >"$REPO/scripts/wsl/1password-ssh-agent.service"
 	chmod +x "$BIN"/*
 	PATH="$BIN:/usr/bin:/bin"
 	export PATH
@@ -136,7 +136,7 @@ run_setup() { env -i HOME="$HOME_FIXTURE" PATH="$PATH" bash "$REPO/scripts/build
 printf 'Linux synthetic-microsoft\n'
 EOF
 	chmod +x "$BIN/uname"
-	for failure in '--user daemon-reload' '--user enable --now bitwarden-ssh-agent.service' ''; do
+	for failure in '--user daemon-reload' '--user enable --now 1password-ssh-agent.service' ''; do
 		rm -rf "$HOME_FIXTURE"
 		mkdir -p "$HOME_FIXTURE"
 		run env -i HOME="$HOME_FIXTURE" PATH="$PATH" SYSTEMCTL_FAIL="$failure" bash "$REPO/scripts/build_env/setup.sh"
@@ -148,20 +148,20 @@ EOF
 		[[ $systemctl_calls == *'--user daemon-reload'* ]]
 		if [[ $failure == '--user daemon-reload' ]]; then
 			[[ $output == *'warning: systemd user daemon-reload failed'* ]]
-			[[ $systemctl_calls != *'--user enable --now bitwarden-ssh-agent.service'* ]]
-		elif [[ $failure == '--user enable --now bitwarden-ssh-agent.service' ]]; then
+			[[ $systemctl_calls != *'--user enable --now 1password-ssh-agent.service'* ]]
+		elif [[ $failure == '--user enable --now 1password-ssh-agent.service' ]]; then
 			[[ $output == *'warning: unable to enable/start the WSL bridge'* ]]
-			[[ $systemctl_calls == *'--user enable --now bitwarden-ssh-agent.service'* ]]
+			[[ $systemctl_calls == *'--user enable --now 1password-ssh-agent.service'* ]]
 		else
 			[[ $output != *'warning:'* ]]
-			[[ $systemctl_calls == *'--user enable --now bitwarden-ssh-agent.service'* ]]
+			[[ $systemctl_calls == *'--user enable --now 1password-ssh-agent.service'* ]]
 		fi
 	done
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key; do
 		[[ $name == large-diff-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.agents/skills/$name"
 		[[ $name == cursor-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.codex/skills/$name"
 	done
@@ -180,7 +180,7 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/fugu")" = "$TEST_ROOT/foreign" ]
 	[ "$(cat "$HOME_FIXTURE/.agents/skills/large-diff-review/data")" = 'agent data' ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/cursor-review/data")" = 'codex data' ]
-	for name in grok-review fugu-review muse-review; do
+	for name in grok-review fugu-review muse-review add-key sync-key; do
 		[ ! -e "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -L "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -e "$HOME_FIXTURE/.codex/skills/$name" ]

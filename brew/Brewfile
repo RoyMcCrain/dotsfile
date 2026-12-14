@@ -1,4 +1,6 @@
 tap "nikitabobko/tap"
+# 1Password command-line interface
+cask "1password-cli"
 # AeroSpace is an i3-like tiling window manager for macOS
 cask "nikitabobko/tap/aerospace", trusted: true
 # Tools for building Android applications

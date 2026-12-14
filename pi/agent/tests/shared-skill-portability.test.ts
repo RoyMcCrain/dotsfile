@@ -6,13 +6,11 @@ const SKILLS_ROOT = new URL("../../../skills/", import.meta.url);
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const FIRECRAWL_ALLOWED_TOOLS = `allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)`;
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)`;
 
 const CROSS_RESEARCH_ALLOWED_TOOLS = `allowed-tools:
   - Bash(agy *)
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
   - Bash(~/.agents/skills/cross-research/scripts/grok-x-search.sh *)
   - Bash(jq *)`;
 

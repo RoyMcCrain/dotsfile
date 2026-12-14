@@ -21,22 +21,10 @@ set -gx EDITOR nvim
 set -gx TERM xterm-256color
 set -gx DFT_DISPLAY side-by-side-show-both
 
-# WSL: Bitwarden SSH agent ブリッジ socket を SSH_AUTH_SOCK に設定
+# WSL: 1Password SSH agent socket を SSH_AUTH_SOCK に設定
 # IdentityAgent を参照しないツール(jj/git)からも agent を使えるようにする
-if test -S ~/.bitwarden-ssh-agent.sock
-    set -gx SSH_AUTH_SOCK ~/.bitwarden-ssh-agent.sock
-end
-
-# API keys (Bitwarden→Keychainキャッシュ。更新は sync-key、新規は add-key が下行に自動追記)
-# add-key が新規アイテムを作る Bitwarden フォルダ
-set -gx BW_KEY_FOLDER "env"
-if command -q security
-    set -l api_key_items firecrawl-api-key devin-api-key open-router-api-key open-router-management-key
-    # set -a api_key_items fugu-api-key  # 解約につき無効
-    for item in $api_key_items
-        set -l val (security find-generic-password -s $item -w 2>/dev/null)
-        test -n "$val"; and set -gx (string upper (string replace -a - _ $item)) $val
-    end
+if test -S ~/.1password-ssh-agent.sock
+    set -gx SSH_AUTH_SOCK ~/.1password-ssh-agent.sock
 end
 
 # devbox
@@ -173,6 +161,5 @@ if test -d "$HOME/.lmstudio/bin"
     fish_add_path --append $HOME/.lmstudio/bin
 end
 
-# SSH 鍵は Bitwarden Desktop の SSH agent で管理する（秘密鍵をディスクに置かない）
-# socket の指定は ~/.ssh/config の IdentityAgent に一本化（接続時解決でシェル起動順に依存しない）
+# macOS の SSH は ~/.ssh/config の IdentityAgent 設定に任せる
 

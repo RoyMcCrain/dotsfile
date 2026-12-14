@@ -3,11 +3,12 @@ name: firecrawl-download
 description: |
   Download an entire website as local files — markdown, screenshots, or multiple formats per page. Use this skill when the user wants to save a site locally, download documentation for offline use, bulk-save pages as files, or says "download the site", "save as local files", "offline copy", "download all the docs", or "save for reference". Combines site mapping and scraping into organized local directories.
 allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
 
 # firecrawl download
+
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
 
 > **Experimental.** Convenience command that combines `map` + `scrape` to save an entire site as local files. Lives under the `experimental` (alias `x`) command group.
 

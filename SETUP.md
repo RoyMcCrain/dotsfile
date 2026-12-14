@@ -27,6 +27,8 @@ eval "$(devbox global shellenv)"
 
 ## SSH鍵の設定
 
+パスワード/キーのセットアップと Bitwarden からの移行は [README の 1Password CLI](README.md#1password-cli) を参照してください。WSL で旧 Bitwarden SSH agent を使っていた場合は、同ページの手順どおり旧 user service を停止します。`setup.sh` を実行する前に確認してください。
+
 ```bash
 gh auth login
 ```

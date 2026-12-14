@@ -28,7 +28,7 @@ Trust boundaries:
 | **obsidian-gatekeeper**  | `cloudflare-os-deployment/packages/custom-gatekeeper` (+ `container/`)                                                                 | Obsidian Sync vault access (vault "tasks", `writeEnabled: true`, E2E password). Container authenticated by `INTERNAL_CONTAINER_TOKEN`. Path policy `shared/path-policy.ts`, patch/validation, R2 checkpoints, deletion quarantine. Secrets: `OBSIDIAN_AUTH_TOKEN`, `INTERNAL_CONTAINER_TOKEN`, `OBSIDIAN_VAULT_PASSWORD`.                                                                                                                                                                                            |
 | **cfos-gadgets**         | `cloudflare-os-deployment/gadgets/inbox-triage-scheduler`                                                                              | Agent-run scheduled inbox triage that moves notes in the vault.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **ci-deploy**            | `*/.github/workflows/*.yml`, `packages/error-reporter`                                                                                 | `deploy-production.yml`: only on main by the repo owner, pinned action SHAs, `persist-credentials: false`, `CLOUDFLARE_API_TOKEN`. The error reporter is RPC-only.                                                                                                                                                                                                                                                                                                                                                   |
-| **workstation-dotfiles** | `dotsfile/claude`, `codex`, `pi`, `antigravity`, `scripts`, `ssh`, `fish`, `devbox`, `skills`                                          | Claude Code `defaultMode: bypassPermissions`, sandbox disabled. Deny rules for `.env*` and `~/.config/gh`. PreToolUse hook `claude/hooks/block-dangerous-commands.sh` (blocks push to main and reads of secret env files). SSH keys in the Bitwarden agent (`ssh/config`). `scripts/wsl/sync_nas_credentials.sh` writes `/etc/samba/creds-nas`. `scripts/build_env/sync_pi_claude_auth.sh` copies Claude OAuth tokens into `~/.pi/agent/auth.json`. MCP servers (`claude/mcp-servers.json`, `npx -y @google/clasp`). |
+| **workstation-dotfiles** | `dotsfile/claude`, `codex`, `pi`, `antigravity`, `scripts`, `ssh`, `fish`, `devbox`, `skills`                                          | Claude Code `defaultMode: bypassPermissions`, sandbox disabled. Deny rules for `.env*` and `~/.config/gh`. PreToolUse hook `claude/hooks/block-dangerous-commands.sh` (blocks push to main and reads of secret env files). SSH keys in the 1Password agent (`ssh/config`). `scripts/wsl/sync_nas_credentials.sh` writes `/etc/samba/creds-nas`. `scripts/build_env/sync_pi_claude_auth.sh` copies Claude OAuth tokens into `~/.pi/agent/auth.json`. MCP servers (`claude/mcp-servers.json`, `npx -y @google/clasp`). |
 
 ## 3. Entry points and who can reach them
 
@@ -41,12 +41,12 @@ Trust boundaries:
 
 ## 4. Assets and sensitivity
 
-**Owner-confirmed most critical asset: local workstation secrets** (SSH keys in the Bitwarden agent, NAS SMB creds, Claude/Codex/Pi/agy auth tokens, gh credentials). The ranking below is otherwise a draft.
+**Owner-confirmed most critical asset: local workstation secrets** (SSH keys in the 1Password agent, NAS SMB creds, Claude/Codex/Pi/agy auth tokens, gh credentials). The ranking below is otherwise a draft.
 
 1. Cloudflare account control: `CLOUDFLARE_API_TOKEN` (CI) and wrangler login.
 2. Obsidian vault contents plus `OBSIDIAN_AUTH_TOKEN` and the vault E2E password. The Gatekeeper is write-capable.
 3. Google Calendar OAuth refresh tokens (UserAccount Durable Objects in `cloudflareos-gk-google`).
-4. Workstation secrets: SSH keys (Bitwarden agent), NAS SMB creds, Claude/Codex/Pi OAuth tokens, gh credentials.
+4. Workstation secrets: SSH keys (1Password agent), NAS SMB creds, Claude/Codex/Pi OAuth tokens, gh credentials.
 5. Cloudflare OS Context/KV/R2 data and AI Gateway spend.
 6. RSS reader D1 data (subscriptions, read state, interest vectors): low sensitivity.
 
@@ -66,7 +66,7 @@ Owner-confirmed: **all of A1–A4 are in scope**.
 - SSRF guard (private/reserved IPv4/IPv6 ranges, metadata hostname, manual redirect re-validation) in `url-validator.ts`. Links are restricted to http(s) with no credentials (`html.ts` `sanitizeLink`). Feed HTML is reduced to plain text. Request bodies are capped at 2 MB.
 - Cloudflare OS: Access mode, admin allowlist, approval-gated Gatekeeper writes, revision checks, R2 checkpoints, deletion quarantine.
 - CI: least-privilege `contents: read`, pinned actions, owner-only deploy, environment-scoped secrets, Dependabot.
-- Workstation: Claude deny rules, the PreToolUse hook, SSH keys kept off disk, `umask 077` for synced auth files.
+- Workstation: Claude deny rules, the PreToolUse hook, 1Password SSH agent (local gcloud private keys require a passphrase), `umask 077` for synced auth files.
 
 ## 7. Out of scope / accepted risk (owner-confirmed)
 

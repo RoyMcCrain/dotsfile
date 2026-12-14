@@ -19,7 +19,7 @@ if printf '%s' "$command" | rg -q 'git push\s+\S+\s+main|git push\s*(;|&&|\||$)'
 	exit 0
 fi
 
-env_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密envファイルの読み取りは禁止です。値はBitwarden等で管理されています。"}}'
+env_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密envファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
 # A sample exemption applies only to the final path component. Env-like parents and
 # private-key suffixes remain protected.
 secret_env_path() {

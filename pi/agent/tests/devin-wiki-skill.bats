@@ -7,14 +7,35 @@ setup() {
 	RUNNER="$BATS_TEST_DIRNAME/../../../skills/devin-wiki/scripts/run.sh"
 	ARGS_LOG="$TEST_ROOT/claude-args.json"
 	PROMPT_LOG="$TEST_ROOT/claude-prompt.txt"
+	ENV_LOG="$TEST_ROOT/claude-env.txt"
+	OP_LOG="$TEST_ROOT/op-args.jsonl"
+	OP_ENV_LOG="$TEST_ROOT/op-env.txt"
 	TOUCH_MARKER="$TEST_ROOT/touch-marker"
+	unset DEVIN_ENV_ID DEVIN_API_KEY
 
 	FAKE_CLAUDE="$TEST_ROOT/fake_claude.sh"
+	FAKE_OP="$TEST_ROOT/op"
+	cat >"$FAKE_OP" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "$@" | jq -R . | jq -s . >>"$FAKE_OP_LOG"
+printf '%s\n' "${DEVIN_API_KEY-<unset>}" >>"$FAKE_OP_ENV"
+if [[ "${FAKE_OP_FAIL:-0}" == 1 ]]; then
+	exit 42
+fi
+[[ "${1:-}" == run && "${2:-}" == --environment && "${4:-}" == -- ]] || exit 43
+shift 4
+export DEVIN_API_KEY="synthetic-op-key"
+exec "$@"
+EOF
+	chmod +x "$FAKE_OP"
+
 	cat >"$FAKE_CLAUDE" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 
 printf '%s\n' "$@" | jq -R . | jq -s . >"$FAKE_CLAUDE_ARGS"
+printf '%s\n' "${DEVIN_API_KEY-<unset>}" >>"$FAKE_CLAUDE_ENV"
 
 subcommand="${1:-}"
 shift || true
@@ -50,6 +71,9 @@ EOF
 	export CLAUDE_BIN="$FAKE_CLAUDE"
 	export FAKE_CLAUDE_ARGS="$ARGS_LOG"
 	export FAKE_CLAUDE_PROMPT="$PROMPT_LOG"
+	export FAKE_CLAUDE_ENV="$ENV_LOG"
+	export FAKE_OP_LOG="$OP_LOG"
+	export FAKE_OP_ENV="$OP_ENV_LOG"
 	export FAKE_CLAUDE_MCP_LIST="devin: https://mcp.devin.ai/mcp ✔ Connected"
 	export FAKE_CLAUDE_MCP_GET=$'devin:\n  Scope: User config\n  Status: ✔ Connected'
 	unset FAKE_CLAUDE_MCP_DISCONNECTED
@@ -156,6 +180,51 @@ assert_prompt_includes() {
 
 	[ "$status" -ne 0 ]
 	[ ! -e "$PROMPT_LOG" ]
+}
+
+@test "DEVIN_ENV_ID wraps both connection gates and final claude invocation without inheriting API key" {
+	export DEVIN_ENV_ID="synthetic_env-1"
+	export DEVIN_API_KEY="stale-parent-key"
+	run_devin_wiki ask "question"
+
+	[ "$status" -eq 0 ]
+	jq -e -s 'length == 3' "$OP_LOG"
+	jq -e -s --arg claude "$FAKE_CLAUDE" 'all(.[]; .[0:5] == ["run", "--environment", "synthetic_env-1", "--", $claude]) and [.[] | .[5]] == ["mcp", "mcp", "-p"]' "$OP_LOG"
+	[ "$(wc -l <"$ENV_LOG" | tr -d ' ')" -eq 3 ]
+	[ "$(rg -c '^synthetic-op-key$' "$ENV_LOG")" -eq 3 ]
+	[ "$(rg -c '^<unset>$' "$OP_ENV_LOG")" -eq 3 ]
+}
+
+@test "empty DEVIN_ENV_ID preserves existing CLI environment" {
+	export DEVIN_ENV_ID=""
+	export DEVIN_API_KEY="synthetic-parent-key"
+	run_devin_wiki ask "question"
+
+	[ "$status" -eq 0 ]
+	[ ! -e "$OP_LOG" ]
+	[ "$(wc -l <"$ENV_LOG" | tr -d ' ')" -eq 3 ]
+	[ "$(rg -c '^synthetic-parent-key$' "$ENV_LOG")" -eq 3 ]
+}
+
+@test "invalid DEVIN_ENV_ID is rejected before Claude runs" {
+	export DEVIN_ENV_ID="synthetic,other"
+	run_devin_wiki ask "question"
+
+	[ "$status" -ne 0 ]
+	[ ! -e "$PROMPT_LOG" ]
+	[ ! -e "$OP_LOG" ]
+}
+
+@test "op failure stops before any plain Claude fallback" {
+	export DEVIN_ENV_ID="synthetic_env"
+	export DEVIN_API_KEY="stale-parent-key"
+	export FAKE_OP_FAIL=1
+	run_devin_wiki ask "question"
+
+	[ "$status" -ne 0 ]
+	[ ! -e "$PROMPT_LOG" ]
+	[ ! -e "$ARGS_LOG" ]
+	jq -e -s 'length == 1' "$OP_LOG"
 }
 
 @test "prompt includes read-only and untrusted-content constraints" {
