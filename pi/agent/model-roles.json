@@ -9,6 +9,14 @@
       "pi": "claude-code/claude-opus-5-5:high",
       "label": "Claude Opus 5.5 High"
     },
+    "interactive.codex": {
+      "pi": "openai/gpt-6.3-astra",
+      "label": "Codex GPT-6.3 Astra"
+    },
+    "interactive.claude": {
+      "pi": "claude-code/claude-opus-5-5",
+      "label": "Claude Opus 5.5"
+    },
     "impl.default": {
       "pi": "openai/gpt-6-luna:high",
       "label": "GPT-6 Luna High"

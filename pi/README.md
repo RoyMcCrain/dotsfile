@@ -80,6 +80,31 @@ In `/model`, highlight a model and press `Ctrl+S` to save it as the default for
 new sessions (`defaultProvider` and `defaultModel` in `settings.json`).
 Resuming a session restores its previously selected model.
 
+#### Startup model choice (interactive TUI)
+
+A fresh interactive start uses the `settings.json` bootstrap (the
+`interactive.codex` role). After the startup refresh, `codex-usage.ts` compares
+only the remaining **weekly (7d)** percentages. It switches to
+`interactive.claude` (Claude Opus 5.5) if Claude has more left. A missing
+weekly window counts as unknown; the 5h window is never used. A positive
+balance beats unknown, and unknown beats zero. Ties and two unknowns keep
+Astra 6.3. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
+persisted, and no extra calls are made.
+
+Automatic selection respects explicit `--model`, `--models`, `--provider`,
+`--api-key`, scoped models, and other saved defaults. It never runs in non-TUI
+modes, on resume, fork, or reload, or in sessions with messages. Session flags
+(`--continue`, `--resume`, `--session`, `--fork`) apply only at launch: a later
+`/new` can make a fresh choice if it starts on Astra.
+
+The first prompt waits for the choice. A manual model change, manual refresh,
+or shutdown cancels the pending choice for that session and releases the wait.
+
+Pi 1.10.0 `setModel` changes only the current session; it is restored on resume
+and is not saved as the global default (tested on 1.10). `settings.json` stays
+the static fallback. The `interactive.*` roles are independent of `review.*`
+and `impl.*`.
+
 ### Model roles (single source of truth)
 
 Model IDs change often, so skills and review runners never hardcode them. They
@@ -116,8 +141,10 @@ rm "$HOME/Library/LaunchAgents/com.roymc.jev-audit.weekly.plist"
 
 Saved review history and audit results are left untouched.
 
-Current roles are `review.codex`, `review.claude`, `impl.default`, `impl.haiku`,
-`impl.luna`, `impl.muse`, `research.xai`, and `codex.default`. Claude and OpenAI
+Current roles are `review.codex`, `review.claude`, `interactive.codex`,
+`interactive.claude`, `impl.default`, `impl.haiku`, `impl.luna`, `impl.muse`,
+`research.xai`, and `codex.default`. `interactive.*` drives only the TUI startup
+choice above; the thinking suffix is omitted so Pi's own thinking setting applies. Claude and OpenAI
 handle default implementation and review; Grok is reserved for research.
 `impl.muse` uses Meta Muse Spark 1.3 Contributor with explicit sharing approval.
 These roles do not restrict Pi's built-in interactive model catalog or delete
@@ -433,7 +460,11 @@ timeout.
 
 Automatic refresh attempts occur at session start, after model switches, and
 after settled runs, but no more than once every five minutes. Refreshes run in
-the background and never block startup. Run `/usage` (or the `/codex-usage`
+the background and never block startup. The startup refresh may also make the
+startup model choice described in [Model setup](#startup-model-choice-interactive-tui).
+No usage snapshot is stored or logged. The Codex CLI is only a proxy for OpenAI
+Pi, because the widget reads the local `codex app-server`, not Pi's own quota.
+Manual `/usage` and settled-run refreshes never change the model. Run `/usage` (or the `/codex-usage`
 alias) to refresh all providers immediately, bypassing the cooldown. There is
 no background polling. Cancelled in-flight refreshes do not consume the
 cooldown. Shutdown cancels pending work and clears the widget. Non-TUI modes
