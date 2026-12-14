@@ -159,6 +159,20 @@ EOF
 	done
 }
 
+@test 'WSL links WinGet op.exe into ~/.local/bin for 1Password Desktop integration' {
+	cat >"$BIN/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Linux synthetic-microsoft\n'
+EOF
+	chmod +x "$BIN/uname"
+	op_exe="$TEST_ROOT/Users/win/AppData/Local/Microsoft/WinGet/Packages/AgileBits.1Password.CLI_Microsoft.Winget.Source_8wekyb3d8bbwe/op.exe"
+	mkdir -p "$(dirname "$op_exe")"
+	printf 'synthetic op.exe\n' >"$op_exe"
+	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	[ "$status" -eq 0 ]
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/op.exe")" = "$op_exe" ]
+}
+
 @test 'retired exact repository links are removed from both skill roots only' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
 	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key; do

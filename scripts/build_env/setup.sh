@@ -118,6 +118,11 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 	elif ! systemctl --user enable --now 1password-ssh-agent.service; then
 		say 'warning: unable to enable/start the WSL bridge; retry manually with: systemctl --user enable --now 1password-ssh-agent.service' >&2
 	fi
+	# WinGet は op.exe を PATH に通さない。Desktop 連携(生体認証)は Windows 版でしか動かないためリンクする
+	for op_exe in "${WIN_USERS_DIR:-/mnt/c/Users}"/*/AppData/Local/Microsoft/WinGet/Packages/AgileBits.1Password.CLI_*/op.exe; do
+		[[ -f "$op_exe" ]] && link_managed "$op_exe" "$HOME/.local/bin/op.exe"
+		break
+	done
 fi
 
 for item in settings.json statusline.sh; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done

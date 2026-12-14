@@ -2,13 +2,14 @@
 # socket が存在する Match だけが成立する
 
 # macOS: 1Password Desktop が公式 socket を公開する
-Match exec "/bin/sh -c 'test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\"'"
+# exec はログインシェル(fish)で実行されるため、sh/fish 共通の構文と %d(home) を使う
+Match exec "test -S '%d/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock'"
     IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
 # WSL2: systemd user service (1password-ssh-agent.service) が
 # Windows 側の named pipe を socat + npiperelay で中継する
 # IdentitiesOnly + 公開鍵指定で、vault内の他デバイスの鍵ではなくWSL用の鍵を使う
-Match exec "/bin/sh -c 'test -S \"$HOME/.1password-ssh-agent.sock\"'"
+Match exec "test -S '%d/.1password-ssh-agent.sock'"
     IdentityAgent ~/.1password-ssh-agent.sock
-    IdentityFile ~/.ssh/id_ed25519_wsl.pub
+    IdentityFile ~/.ssh/id_ed25519_wsl_2026.pub
     IdentitiesOnly yes
