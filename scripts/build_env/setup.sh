@@ -126,7 +126,9 @@ if [[ -L "$agy_agent" && $(readlink "$agy_agent") == "$BASE_DIR/antigravity/agen
 for item in AGENTS.md instructions.md; do link_managed "$BASE_DIR/antigravity/$item" "$HOME/.gemini/antigravity-cli/$item"; done
 link_managed "$BASE_DIR/antigravity/skills/context-loader" "$HOME/.gemini/antigravity-cli/skills/context-loader"
 
-for item in AGENTS.md APPEND_SYSTEM.md settings.json models.json model-roles.json resolve-model.sh extensions lib; do
+pi_models_link="$HOME/.pi/agent/models.json"
+if [[ -L "$pi_models_link" && ! -e "$pi_models_link" && $(readlink "$pi_models_link") == "$BASE_DIR/pi/agent/models.json" ]]; then rm -- "$pi_models_link"; fi
+for item in AGENTS.md APPEND_SYSTEM.md settings.json model-roles.json resolve-model.sh extensions lib; do
 	link_managed "$BASE_DIR/pi/agent/$item" "$HOME/.pi/agent/$item"
 done
 # Read and validate the authoritative inventory once before distributing shared skills.
