@@ -70,13 +70,18 @@ for item in nvim gitconfig bash_profile zprofile; do
 done
 link_managed "$BASE_DIR/gitignore" "$HOME/.config/git/ignore"
 
-# Opt in only on Macs prepared for 1Password signing. Never silently disable it on key loss.
+# Opt in only on Macs/WSL prepared for 1Password signing. Never silently disable it on key loss.
 signing_key="$HOME/.ssh/1password-github.pub"
 signers="$HOME/.ssh/1password-allowed-signers"
-if [[ $(uname -s) == Darwin && -f $signing_key && -s $signing_key && -f $signers && -s $signers ]]; then
-	link_managed "$BASE_DIR/gitconfig.1password" "$HOME/.config/git/1password-signing.inc"
-	link_managed "$BASE_DIR/jjconfig.1password.toml" "$HOME/.config/jj/conf.d/1password-signing.toml"
+signing_suffix=""
+[[ $(uname -s) == Darwin ]] && signing_suffix=".1password"
+[[ $(uname -r) == *microsoft* ]] && signing_suffix=".1password-wsl"
+if [[ -n $signing_suffix && -f $signing_key && -s $signing_key && -f $signers && -s $signers ]]; then
+	link_managed "$BASE_DIR/gitconfig$signing_suffix" "$HOME/.config/git/1password-signing.inc"
+	link_managed "$BASE_DIR/jjconfig$signing_suffix.toml" "$HOME/.config/jj/conf.d/1password-signing.toml"
 fi
+# WSL の署名設定が参照する。鍵が未準備でも無害なので WSL では常に配置する
+[[ $signing_suffix != .1password-wsl ]] || link_managed "$BASE_DIR/scripts/wsl/1password-ssh-sign" "$HOME/.local/bin/1password-ssh-sign"
 
 mkdir -p "$HOME/.local/bin"
 link_managed "$BASE_DIR/scripts/ai-commit.sh" "$HOME/.local/bin/ai-commit"
