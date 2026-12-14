@@ -21,9 +21,13 @@ set -gx EDITOR nvim
 set -gx TERM xterm-256color
 set -gx DFT_DISPLAY side-by-side-show-both
 
-# WSL: 1Password SSH agent socket を SSH_AUTH_SOCK に設定
+# 1Password SSH agent socket を SSH_AUTH_SOCK に設定
 # IdentityAgent を参照しないツール(jj/git)からも agent を使えるようにする
-if test -S ~/.1password-ssh-agent.sock
+set -l op_mac_sock "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+if test -S $op_mac_sock
+    set -gx SSH_AUTH_SOCK $op_mac_sock
+else if test -S ~/.1password-ssh-agent.sock
+    # WSL: systemd の socat ブリッジ
     set -gx SSH_AUTH_SOCK ~/.1password-ssh-agent.sock
 end
 
@@ -160,6 +164,4 @@ end
 if test -d "$HOME/.lmstudio/bin"
     fish_add_path --append $HOME/.lmstudio/bin
 end
-
-# macOS の SSH は ~/.ssh/config の IdentityAgent 設定に任せる
 

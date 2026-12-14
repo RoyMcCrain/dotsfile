@@ -145,7 +145,7 @@ macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を
 
 #### WSL
 
-WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe` と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。既存利用者は旧 `bitwarden-ssh-agent.service` を事前に `systemctl --user disable --now bitwarden-ssh-agent.service` します。
+WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe` と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。
 
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
