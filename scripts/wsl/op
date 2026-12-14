@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# WSL `op` shim over Windows op.exe. `op run --environment ID -- cmd` runs cmd inside WSL
+# with the 1Password environment injected, since Windows cannot start Linux paths directly.
+set -euo pipefail
+
+# 変数を代入する前に呼び出し元の環境を保存する（同名の輸出済み変数を上書きしないため）。
+# exec で抜ける経路は trap が効かないので、passthrough で削除する
+__op_envfile=$(mktemp "${TMPDIR:-/tmp}/op-wsl-env.XXXXXX")
+chmod 600 "$__op_envfile"
+env -0 >"$__op_envfile"
+trap 'rm -f -- "$__op_envfile"' EXIT
+
+original=("$@")
+
+die() {
+	printf 'op: %s\n' "$*" >&2
+	exit 1
+}
+
+secret_names() {
+	local json
+	# interop は stdin を読み切るので、子コマンドに残すため /dev/null を渡す
+	json=$(op.exe "${globals[@]}" environment secret list "$env_id" --format json </dev/null) || return 1
+	printf '%s' "$json" | tr -d '\r' | jq -r '.[].name'
+}
+
+valid_names() {
+	local name
+	[[ -n $1 ]] || return 0
+	while IFS= read -r name; do
+		[[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+	done <<<"$1"
+}
+
+add_wslenv() {
+	local item
+	for item in "$@"; do
+		if [[ -n $item ]]; then
+			WSLENV=${WSLENV:+$WSLENV:}$item
+		fi
+	done
+}
+
+# OP_ACCOUNT は WSL→Windows のみ（/w）。全ての op.exe 呼び出しより前に追加する
+forward_op_account() {
+	if [[ -n ${OP_ACCOUNT:-} ]]; then
+		add_wslenv OP_ACCOUNT/w
+		export WSLENV
+	fi
+}
+
+passthrough() {
+	forward_op_account
+	rm -f -- "$__op_envfile"
+	exec op.exe "${original[@]}"
+}
+
+parse_globals() {
+	while [[ $# -gt 0 && $1 == -* ]]; do
+		case $1 in
+		--account)
+			[[ $# -ge 2 ]] || break
+			globals+=("$1" "$2")
+			shift
+			;;
+		*) globals+=("$1") ;;
+		esac
+		shift
+	done
+	PARSED_REST=("$@")
+}
+
+# run の後ろに書かれた --account も op のグローバルフラグとして扱う
+parse_run_flags() {
+	while [[ $# -gt 0 && $1 != -- ]]; do
+		case $1 in
+		--account)
+			[[ $# -ge 2 ]] || break
+			globals+=("$1" "$2")
+			shift
+			;;
+		--account=*) globals+=("$1") ;;
+		--environment)
+			[[ $# -ge 2 ]] || break
+			env_id=$2
+			run_flags+=("$1" "$2")
+			shift
+			;;
+		--environment=*)
+			env_id=${1#*=}
+			run_flags+=("$1")
+			;;
+		*) run_flags+=("$1") ;;
+		esac
+		shift
+	done
+	PARSED_REST=("$@")
+}
+
+# Windows 側へ渡す WSLENV に secret 名を載せる（名前は Windows→WSL の /u のみ）
+add_secret_wslenv() {
+	local name
+	for name in "$@"; do
+		if [[ -n $name ]]; then
+			add_wslenv "$name/u"
+		fi
+	done
+	export WSLENV
+}
+
+globals=()
+parse_globals "$@"
+set -- "${PARSED_REST[@]}"
+
+[[ ${1:-} == run ]] || passthrough
+shift
+
+run_flags=()
+env_id=
+parse_run_flags "$@"
+set -- "${PARSED_REST[@]}"
+
+[[ -n $env_id && ${1:-} == -- && $# -ge 2 ]] || passthrough
+shift
+cmd=("$@")
+
+forward_op_account
+names_text=$(secret_names) || die "unable to list secrets for environment"
+valid_names "$names_text" || die "rejected secret name from environment"
+mapfile -t names <<<"$names_text"
+
+add_secret_wslenv "${names[@]}"
+names_colon=$(
+	IFS=:
+	printf '%s' "${names[*]}"
+)
+
+restore="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/op-run-restore-env"
+wsl_cmd=(wsl.exe)
+if [[ -n ${WSL_DISTRO_NAME:-} ]]; then
+	wsl_cmd+=(-d "$WSL_DISTRO_NAME")
+fi
+# -p: Linux 側 bash が BASH_ENV などを起動時に読まないようにする
+wsl_cmd+=(-u "$(id -un)" -e /bin/bash -p "$restore" "$__op_envfile" "$names_colon" "${cmd[@]}")
+
+op.exe "${globals[@]}" run "${run_flags[@]}" -- "${wsl_cmd[@]}"
