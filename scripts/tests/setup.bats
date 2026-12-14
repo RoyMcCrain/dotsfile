@@ -298,3 +298,53 @@ EOF
 	[ ! -L "$HOME_FIXTURE/.agents/skills/jj" ]
 	[ "$(cat "$HOME_FIXTURE/.agents/skills/jj/data")" = 'user jj data' ]
 }
+
+stub_kernel() {
+	local kernel=$1
+	cat >"$BIN/uname" <<EOF
+#!/usr/bin/env bash
+if [[ \$# -eq 1 && \$1 == -s ]]; then printf '%s\n' '$kernel'; else exec /usr/bin/uname "\$@"; fi
+EOF
+	chmod +x "$BIN/uname"
+}
+
+prepare_1password() {
+	mkdir -p "$HOME_FIXTURE/.ssh"
+	printf 'synthetic-public-key\n' >"$HOME_FIXTURE/.ssh/1password-github.pub"
+	printf 'synthetic-signer synthetic-public-key\n' >"$HOME_FIXTURE/.ssh/1password-allowed-signers"
+	printf 'synthetic git signing config\n' >"$REPO/gitconfig.1password"
+	printf 'synthetic jj signing config\n' >"$REPO/jjconfig.1password.toml"
+}
+
+@test 'macOS links 1Password signing configs when both prepared key files exist' {
+	stub_kernel Darwin
+	prepare_1password
+	run_setup
+	[ "$(readlink "$HOME_FIXTURE/.config/git/1password-signing.inc")" = "$(realpath "$REPO")/gitconfig.1password" ]
+	[ "$(readlink "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml")" = "$(realpath "$REPO")/jjconfig.1password.toml" ]
+}
+
+@test 'signing configs are not linked without both prepared files or outside Darwin' {
+	stub_kernel Darwin
+	prepare_1password
+	rm "$HOME_FIXTURE/.ssh/1password-allowed-signers"
+	run_setup
+	[ ! -L "$HOME_FIXTURE/.config/git/1password-signing.inc" ]
+	[ ! -L "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml" ]
+
+	stub_kernel Linux
+	prepare_1password
+	run_setup
+	[ ! -L "$HOME_FIXTURE/.config/git/1password-signing.inc" ]
+	[ ! -L "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml" ]
+}
+
+@test 'an existing 1Password signing link is kept when prepared key files are later removed' {
+	stub_kernel Darwin
+	prepare_1password
+	run_setup
+	rm "$HOME_FIXTURE/.ssh/1password-github.pub" "$HOME_FIXTURE/.ssh/1password-allowed-signers"
+	run_setup
+	[ "$(readlink "$HOME_FIXTURE/.config/git/1password-signing.inc")" = "$(realpath "$REPO")/gitconfig.1password" ]
+	[ "$(readlink "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml")" = "$(realpath "$REPO")/jjconfig.1password.toml" ]
+}

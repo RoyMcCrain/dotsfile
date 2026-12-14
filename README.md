@@ -130,6 +130,12 @@ set -gx DEVIN_ENV_ID '<devin-id>'
 
 macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を有効化します（CLI 統合とは別設定）。`IdentityAgent` の公式ソケットは `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` です。
 
+#### 1Password でコミット署名（macOS）
+
+1. 1Password の SSH 項目から**公開鍵だけ**を `~/.ssh/1password-github.pub` に保存し、GitHub にも [Signing key](https://github.com/settings/ssh/new) として追加します。認証用に登録済みでも署名用の登録は別です。
+2. 検証用に `~/.ssh/1password-allowed-signers` を用意します。1 行の形式は `gitのメール,jjのメール namespaces="git" ssh-ed25519 公開鍵本体` です。許可する本人のメールアドレスだけを指定します。
+3. 両ファイルを準備して `scripts/build_env/setup.sh` を実行すると、macOS だけで `op-ssh-sign` が有効になります。Git はコミット時、jj は `jj git push` 時に自分の未署名の可変コミットに署名します。WSL の署名設定は変更しません。
+
 #### gcloud IAP と Fleet（macOS）
 
 1. 業務用の鍵は組織が許可した保管庫でのみ扱います。Agent 対象の保管庫で [New Item → SSH Key → Add Private Key → Import a Key File](https://developer.1password.com/docs/ssh/manage-keys/#import-an-ssh-key) から `~/.ssh/google_compute_engine`（`.pub` でない方）を取り込み、保存します。

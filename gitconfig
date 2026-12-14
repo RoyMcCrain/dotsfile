@@ -26,3 +26,5 @@
 	pp = pull --prune
   ps = push
   sw = switch
+[include]
+	path = ~/.config/git/1password-signing.inc

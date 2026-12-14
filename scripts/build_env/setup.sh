@@ -69,6 +69,15 @@ for item in nvim gitconfig bash_profile zprofile; do
 	else link_managed "$BASE_DIR/$item" "$HOME/.$item"; fi
 done
 link_managed "$BASE_DIR/gitignore" "$HOME/.config/git/ignore"
+
+# Opt in only on Macs prepared for 1Password signing. Never silently disable it on key loss.
+signing_key="$HOME/.ssh/1password-github.pub"
+signers="$HOME/.ssh/1password-allowed-signers"
+if [[ $(uname -s) == Darwin && -f $signing_key && -s $signing_key && -f $signers && -s $signers ]]; then
+	link_managed "$BASE_DIR/gitconfig.1password" "$HOME/.config/git/1password-signing.inc"
+	link_managed "$BASE_DIR/jjconfig.1password.toml" "$HOME/.config/jj/conf.d/1password-signing.toml"
+fi
+
 mkdir -p "$HOME/.local/bin"
 link_managed "$BASE_DIR/scripts/ai-commit.sh" "$HOME/.local/bin/ai-commit"
 link_managed "$BASE_DIR/scripts/obsidian/obsidian-local" "$HOME/.local/bin/obsidian-local"
