@@ -130,11 +130,11 @@ set -gx DEVIN_ENV_ID '<devin-id>'
 
 macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を有効化します（CLI 統合とは別設定）。`IdentityAgent` の公式ソケットは `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` です。
 
-#### 1Password でコミット署名（macOS）
+#### 1Password でコミット署名（macOS / WSL）
 
 1. 1Password の SSH 項目から**公開鍵だけ**を `~/.ssh/1password-github.pub` に保存し、GitHub にも [Signing key](https://github.com/settings/ssh/new) として追加します。認証用に登録済みでも署名用の登録は別です。
 2. 検証用に `~/.ssh/1password-allowed-signers` を用意します。1 行の形式は `gitのメール,jjのメール namespaces="git" ssh-ed25519 公開鍵本体` です。許可する本人のメールアドレスだけを指定します。
-3. 両ファイルを準備して `scripts/build_env/setup.sh` を実行すると、macOS だけで `op-ssh-sign` が有効になります。Git はコミット時、jj は `jj git push` 時に自分の未署名の可変コミットに署名します。WSL の署名設定は変更しません。
+3. 両ファイルを準備して `scripts/build_env/setup.sh` を実行すると、macOS では `op-ssh-sign`、WSL では `~/.1password-ssh-agent.sock` に固定した `ssh-keygen`（`1password-ssh-sign`）が有効になります。Git はコミット時、jj は `jj git push` 時に自分の未署名の可変コミットに署名します。
 
 #### gcloud IAP と Fleet（macOS）
 
@@ -145,7 +145,7 @@ macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を
 
 #### WSL
 
-WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe` と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。既存利用者は旧 `bitwarden-ssh-agent.service` を事前に `systemctl --user disable --now bitwarden-ssh-agent.service` します。
+WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet 版は `setup.sh` が `~/.local/bin/op.exe` にリンク）と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。既存利用者は旧 `bitwarden-ssh-agent.service` を事前に `systemctl --user disable --now bitwarden-ssh-agent.service` します。
 
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
