@@ -168,9 +168,12 @@ EOF
 	op_exe="$TEST_ROOT/Users/win/AppData/Local/Microsoft/WinGet/Packages/AgileBits.1Password.CLI_Microsoft.Winget.Source_8wekyb3d8bbwe/op.exe"
 	mkdir -p "$(dirname "$op_exe")"
 	printf 'synthetic op.exe\n' >"$op_exe"
+	mkdir -p "$REPO/scripts/wsl"
+	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
 	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
 	[ "$status" -eq 0 ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op.exe")" = "$op_exe" ]
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/op")" = "$(realpath "$REPO")/scripts/wsl/op" ]
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {

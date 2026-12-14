@@ -128,6 +128,7 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 		[[ -f "$op_exe" ]] && link_managed "$op_exe" "$HOME/.local/bin/op.exe"
 		break
 	done
+	link_managed "$BASE_DIR/scripts/wsl/op" "$HOME/.local/bin/op"
 fi
 
 for item in settings.json statusline.sh; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done

@@ -147,6 +147,8 @@ macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を
 
 WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet 版は `setup.sh` が `~/.local/bin/op.exe` にリンク）と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。既存利用者は旧 `bitwarden-ssh-agent.service` を事前に `systemctl --user disable --now bitwarden-ssh-agent.service` します。
 
+WSL では `setup.sh` が `~/.local/bin/op` に `scripts/wsl/op` をリンクします。Linux 版 `op` は不要です。`op run --environment <ID> -- <cmd>` だけは Environment の変数名を `WSLENV` に載せ、`wsl.exe` 経由で WSL のコマンドを親の環境変数ごと起動します。それ以外は `op.exe` にそのまま渡します。複数アカウントがある場合は `--account` か `OP_ACCOUNT` を指定します。`--env-file` は未対応です。
+
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
 NAS 資格情報は自動同期されません。必要な場合に限り明示実行します。既存 `/etc/samba/creds-nas` に `0600` で保存されます。

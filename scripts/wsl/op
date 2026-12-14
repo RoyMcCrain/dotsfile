@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# WSL `op` shim over Windows op.exe. `op run --environment ID -- cmd` runs cmd inside WSL
+# with the 1Password environment injected, since Windows cannot start Linux paths directly.
+set -euo pipefail
+
+original=("$@")
+
+die() {
+	printf 'op: %s\n' "$*" >&2
+	exit 1
+}
+
+secret_names() {
+	local json
+	# interop は stdin を読み切るので、子コマンドに残すため /dev/null を渡す
+	json=$(op.exe "${globals[@]}" environment secret list "$env_id" --format json </dev/null 2>/dev/null) || return 1
+	printf '%s' "$json" | tr -d '\r' | jq -r '.[].name'
+}
+
+valid_names() {
+	local name
+	[[ -n $1 ]] || return 0
+	while IFS= read -r name; do
+		[[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+	done <<<"$1"
+}
+
+add_wslenv() {
+	local item
+	for item in "$@"; do
+		if [[ -n $item ]]; then
+			WSLENV=${WSLENV:+$WSLENV:}$item
+		fi
+	done
+}
+
+# Windows 側へは WSLENV に載せた変数だけが渡る。全ての op.exe 呼び出しより前に追加する
+if [[ -n ${OP_ACCOUNT:-} ]]; then
+	add_wslenv OP_ACCOUNT
+	export WSLENV
+fi
+
+globals=()
+while [[ $# -gt 0 && $1 == -* ]]; do
+	case $1 in
+	--account)
+		[[ $# -ge 2 ]] || break
+		globals+=("$1" "$2")
+		shift
+		;;
+	*) globals+=("$1") ;;
+	esac
+	shift
+done
+
+[[ ${1:-} == run ]] || exec op.exe "${original[@]}"
+shift
+
+run_flags=()
+env_id=
+while [[ $# -gt 0 && $1 != -- ]]; do
+	case $1 in
+	--environment)
+		[[ $# -ge 2 ]] || break
+		env_id=$2
+		run_flags+=("$1" "$2")
+		shift
+		;;
+	--environment=*)
+		env_id=${1#*=}
+		run_flags+=("$1")
+		;;
+	*) run_flags+=("$1") ;;
+	esac
+	shift
+done
+
+[[ -n $env_id && ${1:-} == -- && $# -ge 2 ]] || exec op.exe "${original[@]}"
+shift
+cmd=("$@")
+
+names_text=$(secret_names) || die "unable to list secrets for environment"
+valid_names "$names_text" || die "rejected secret name from environment"
+mapfile -t names <<<"$names_text"
+
+add_wslenv "${names[@]}"
+export WSLENV
+names_colon=$(
+	IFS=:
+	printf '%s' "${names[*]}"
+)
+
+envfile=$(mktemp "${TMPDIR:-/tmp}/op-wsl-env.XXXXXX")
+trap 'rm -f -- "$envfile"' EXIT
+chmod 600 "$envfile"
+export -p >"$envfile"
+
+restore="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/op-run-restore-env"
+wsl_cmd=(wsl.exe)
+if [[ -n ${WSL_DISTRO_NAME:-} ]]; then
+	wsl_cmd+=(-d "$WSL_DISTRO_NAME")
+fi
+wsl_cmd+=(-e "$restore" "$envfile" "$names_colon" "${cmd[@]}")
+
+op.exe "${globals[@]}" run "${run_flags[@]}" -- "${wsl_cmd[@]}"
