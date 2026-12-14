@@ -1,24 +1,41 @@
 #!/usr/bin/env bash
-# Runs inside WSL: restore the parent environment from envfile, keeping injected secrets.
+# Runs inside WSL: restore the parent environment from envfile (NUL-separated, never evaluated),
+# then override it with the injected secrets. Internal variables use a __op_ prefix so caller
+# names cannot collide with them.
 # Usage: op-run-restore-env <envfile> <colon-separated-secret-names> cmd...
 set -euo pipefail
 
-envfile=$1
-secret_names=$2
+__op_envfile=$1
+__op_secret_names=$2
 shift 2
 
-IFS=: read -r -a names <<<"$secret_names" || true
-declare -A snapshot=()
-for name in "${names[@]}"; do
-	if [[ -n $name && -n ${!name+x} ]]; then
-		snapshot[$name]=${!name}
-	fi
-done
+mapfile -d '' -t __op_entries <"$__op_envfile"
+rm -f -- "$__op_envfile"
 
-# shellcheck source=/dev/null
-source "$envfile"
-rm -f -- "$envfile"
-for name in "${!snapshot[@]}"; do
-	export "$name=${snapshot[$name]}"
-done
-exec "$@"
+# 同名の親環境変数が残らないよう、存在しない秘密は実行前に失敗させる
+collect_secrets() {
+	local __op_name
+	local __op_names=()
+	IFS=: read -r -a __op_names <<<"$__op_secret_names" || true
+	for __op_name in "${__op_names[@]}"; do
+		[[ -n $__op_name ]] || continue
+		if [[ $__op_name == __op_* ]]; then
+			printf 'op-run-restore-env: reserved secret name: %s\n' "$__op_name" >&2
+			exit 1
+		fi
+		if [[ -z ${!__op_name+x} ]]; then
+			printf 'op-run-restore-env: missing injected secret: %s\n' "$__op_name" >&2
+			exit 1
+		fi
+		__op_entries+=("$__op_name=${!__op_name}")
+	done
+}
+
+collect_secrets
+# env は '=' を含む最初の引数を代入と解釈するため拒否する
+if [[ $1 == *=* ]]; then
+	printf 'op-run-restore-env: command name must not contain "=": %s\n' "$1" >&2
+	exit 2
+fi
+# env -i で秘密を後勝ちに設定する。PATH も復元後の値で cmd を探す（ネイティブ op run と同じ）
+exec /usr/bin/env -i "${__op_entries[@]}" "$@"
