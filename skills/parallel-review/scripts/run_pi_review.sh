@@ -173,6 +173,11 @@ build_pi_command() {
 	# exactly that extension; --no-extensions still blocks everything else.
 	if [[ "$model" == claude-code/* ]]; then
 		review_cmd+=(-e "$claude_code_extension")
+	elif [[ "$model" =~ ^openai/gpt-[0-9]+(\.[0-9]+)*-astra(-[^:]+)?(:[^:]+)?$ ]]; then
+		local astra_extension="$source_config/extensions/astra-context.ts"
+		if [[ -f "$astra_extension" ]]; then
+			review_cmd+=(-e "$astra_extension")
+		fi
 	fi
 	if [[ "$json_mode" == 1 ]]; then
 		review_cmd+=(--mode json)

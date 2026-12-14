@@ -1132,9 +1132,27 @@ EOF
 	assert_tools_absent
 }
 
-@test "non claude-code models do not load extensions" {
-	export PI_CLAUDE_CODE_EXTENSION="$TEST_ROOT/pi-claude-code"
-	run_runner
+@test "OpenAI Astra reviews explicitly load only Astra context extension" {
+	local agent="$TEST_ROOT/pi-agent"
+	local ext="$agent/extensions/astra-context.ts"
+	mkdir -p "$(dirname "$ext")"
+	: >"$ext"
+	export PI_CODING_AGENT_DIR="$agent"
+	run_runner 5 openai/gpt-6.2-astra-healthcare:max
+	[ "$status" -eq 0 ]
+
+	jq -e 'index("--no-extensions") and index("--no-tools")' "$ARGS_LOG" >/dev/null
+	jq -e '.[index("-e") + 1] | endswith("/extensions/astra-context.ts")' "$ARGS_LOG" >/dev/null
+	jq -e '([.[] | select(. == "-e")] | length) == 1' "$ARGS_LOG" >/dev/null
+	assert_tools_absent
+}
+
+@test "OpenAI Sol reviews do not load Astra extension" {
+	local agent="$TEST_ROOT/pi-agent"
+	mkdir -p "$agent/extensions"
+	: >"$agent/extensions/astra-context.ts"
+	export PI_CODING_AGENT_DIR="$agent"
+	run_runner 5 openai/gpt-6.1-sol:high
 	[ "$status" -eq 0 ]
 
 	if jq -e 'index("-e")' "$ARGS_LOG" >/dev/null; then

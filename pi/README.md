@@ -144,14 +144,16 @@ authentication. The resolver does not manage or check that scope. `--apply` and
 `--check` synchronize/check only the model of an existing live Codex config;
 changing Pi roles takes effect on resolution and does not require syncing settings.
 
-`modelOverrides` in `models.json` are keyed by the exact model ID from
-`codex.default`. When migrating, update the override key to match the new
-catalog model and keep an intentional 500K context preference only after
-confirming the target supports it; `--apply` does not sync `modelOverrides`.
-Regression tests in `resolve-model.bats` guard against losing the override.
-Pi auto-compacts when `contextTokens > contextWindow - reserveTokens`; with
-500K and the current 50K reserve that threshold is above 450K (1M would be
-above 950K, not a fixed 200K).
+`modelOverrides` in `models.json` retains the 500K context overrides for Sol
+models only; Astra context is handled by `extensions/astra-context.ts` for all
+OpenAI GPT Astra versions and variants (including healthcare models and
+snapshots), without pinning exact Astra IDs in the catalog. Pi auto-compacts
+when `contextTokens > contextWindow - reserveTokens`; with 500K and the existing
+50K reserve, compaction begins above 450K. This Pi-side context limit is
+separate from the backend's actual context capacity. The standalone parallel
+review runner disables extension discovery, so it explicitly loads this
+extension for Astra models when present; isolated review remains compatible
+when the extension is absent.
 
 `--apply` / `--check` cover only the model in an existing live Codex config:
 
