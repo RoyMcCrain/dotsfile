@@ -115,12 +115,18 @@ end
 | `OPEN_ROUTER_API_KEY` | 使用する推論 CLI のみ |
 | `OPEN_ROUTER_MANAGEMENT_KEY` | 任意の Pi 残高 extension（既定で無効）専用の別 Environment |
 
-Firecrawl / Devin は専用の ID だけを設定し、その端末からエージェントを起動し直します。プロジェクトごとに異なる場合は上記の `.envrc` に設定します。ID があるときだけ各 runner が `op run` を使います。ID 未設定なら従来の CLI 認証を使い、`op run` 失敗時は別の認証で再試行しません。
+Firecrawl / Devin の runner は、`*_ENV_ID` があれば `op run` を使い、失敗時は別の認証で再試行しません。ID 未設定なら従来の CLI 認証を使います。
+
+端末ごとの設定例（`~/.config/fish/conf.d/1password-environments.fish`）。API キーは書かず、Environment ID とサインインアドレスだけを設定します。
 
 ```fish
-set -gx FIRECRAWL_ENV_ID '<firecrawl-id>'
-set -gx DEVIN_ENV_ID '<devin-id>'
+set -gx FIRECRAWL_ENV_ID '<firecrawl-env-id>'
+set -gx FIRECRAWL_OP_ACCOUNT '<your-firecrawl-account>.1password.com'
+set -gx DEVIN_ENV_ID '<devin-env-id>'
+set -gx DEVIN_OP_ACCOUNT '<your-devin-account>.1password.com'
 ```
+
+複数アカウントの場合は `OP_ACCOUNT` をグローバルに固定せず、各 `*_OP_ACCOUNT` で指定します。単一アカウントならこの指定は省略できます。プロジェクト別に切り替える場合は、上記の `.envrc` で ID とアカウントを一緒に設定します。設定後は新しい Fish を開き、エージェントを起動し直してください。
 
 既存 vault 項目を参照する場合に限り、`.env.op` に `API_KEY=op://Vault/item/field` のような参照を書き、`op run --env-file=./.env.op -- pnpm dev` を使えます。Local .env file が必要なら **Environment > Connect > Local .env file** を利用できます（macOS/Linux の FIFO）。承認後、1Password がロックされるまで他プロセスも読み取れます。並行アクセスや Vite の監視と相性が悪い場合があります。
 

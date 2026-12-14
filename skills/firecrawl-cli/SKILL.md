@@ -8,7 +8,7 @@ allowed-tools:
 
 # Firecrawl CLI
 
-All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run (with FIRECRAWL_OP_ACCOUNT when that is set); never retry via a bare CLI or npx on failure.
 
 Use Firecrawl to fetch and verify source bodies, supplement Grok Web Search, and handle complex site extraction.
 
