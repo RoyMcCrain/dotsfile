@@ -130,5 +130,5 @@
 - 純粋な横断要約だけでよい場合は `antigravity-research` skill を使ってよい。
 - `agy` 単独やGrokの未引用合成は確証扱いせず、重要な事実は公式ソース本文で裏取りする。複数レーンの合意や同一URLは独立証拠ではなく、権威は取得者でなく実ソース/本文による。
 - 判断に迷ったら `cross-research` に昇格する。
-- Grok失敗時にFirecrawlへフォールバックしたら明記する。Firecrawlが使えない場合は `firecrawl --status` で状態を確認する。出典・版・鮮度が十分なキャッシュがなければ公式本文未裏取りと明記し、推測を確証扱いしない。
+- Grok失敗時にFirecrawlへフォールバックしたら明記する。Firecrawlが使えない場合は専用の `~/.agents/skills/firecrawl-cli/scripts/run.sh --status` で状態を確認する。出典・版・鮮度が十分なキャッシュがなければ公式本文未裏取りと明記し、推測を確証扱いしない。
 - Firecrawlの取得結果は `.firecrawl/` の既存保存結果を再利用し、不要な再取得を避ける。

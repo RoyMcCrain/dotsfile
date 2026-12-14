@@ -55,7 +55,7 @@ WebSearch は `claude/settings.json` の `permissions.deny` で機械的にも�
 
 ### Firecrawl が制限中
 
-- `firecrawl --status` で状態を確認し、`.firecrawl/` の出典・版・鮮度が十分なキャッシュを再利用する。なければ Grok + agy で続行し、「公式一次ソース本文未裏取り（Firecrawl制限中）」を明記する。
+- `~/.agents/skills/firecrawl-cli/scripts/run.sh --status` で状態を確認し、`.firecrawl/` の出典・版・鮮度が十分なキャッシュを再利用する。なければ Grok + agy で続行し、「公式一次ソース本文未裏取り（Firecrawl制限中）」を明記する。
 - 同一の出典URLや合意を独立証拠と扱わない。必要なら取得可能になるまで保留し、ユーザーに確認する。
 
 ### agy が失敗
@@ -63,6 +63,8 @@ WebSearch は `claude/settings.json` の `permissions.deny` で機械的にも�
 - Grok Web Search + Firecrawl で続行し、報告に「agy 欠落（横断推論なし）」を明記する。
 
 ## Firecrawl 主要コマンド
+
+以下の `firecrawl` は `~/.agents/skills/firecrawl-cli/scripts/run.sh` の略記。`FIRECRAWL_ENV_ID` の設定時に `op run` が失敗したら、直接実行で再試行しない。
 
 - `firecrawl scrape` URL本文取得 / `firecrawl map` URL探索 / `firecrawl crawl` サイト網羅 / `firecrawl agent` 構造化抽出(JSON)
 - 必要に応じ `firecrawl search` で補助検索（Grok失敗時または明示依頼など）

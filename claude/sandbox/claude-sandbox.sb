@@ -31,7 +31,6 @@
 ;; 高価値シークレット（Claude は値を読む必要がない）
 ;; ※ .env は対象にしない：アプリ実行で読めなくなり開発が壊れるため
 ;; ※ ~/.config/gh は対象にしない：gh が壊れる（トークンは keyring 保管で隠す利得も薄い）
-;; ※ Bitwarden CLI のデータも対象にしない：agent から bw が使えなくなる（中身は暗号化済み）
 (deny file-read* (subpath (string-append (param "HOME") "/.password-store")))
 ;; ~/.aws : terraform/aws を claude 経由で使う場合は壊れるので、その時はこの行を消す
 (deny file-read* (subpath (string-append (param "HOME") "/.aws")))

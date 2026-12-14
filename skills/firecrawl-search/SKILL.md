@@ -3,11 +3,12 @@ name: firecrawl-search
 description: |
   Supplemental Firecrawl Web search with full page content extraction. Use for explicit Firecrawl search requests, to fill gaps, or as a disclosed fallback when Grok Web Search fails; ordinary Web search/discovery defaults to `/grok-search`. When multi-source verification, technical/design/dependency decisions, recent variable facts, or likely contradictions matter, escalate to `/cross-research` (Grok Web Search + targeted Firecrawl + agy).
 allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
 
 # firecrawl search
+
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
 
 Web search with optional content scraping. Returns search results as JSON, optionally with full page content.
 

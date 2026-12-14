@@ -3,11 +3,12 @@ name: firecrawl-parse
 description: |
   Efficiently extract and convert local files—such as PDF, DOC, ODT, RTF, XLS, or HTML—into clean, well-formatted markdown saved to disk. Use when the user requests to parse, read, or extract information from a supported local file (not a URL), including phrases like “parse this PDF”, “convert this document”, “read this file”, or “extract text from”. Offers AI-powered summaries and query options. For local DOCX, PPTX, or XLSX, prefer office-document-reader (local MarkItDown). Firecrawl parse remains available for DOCX/XLSX only when the user explicitly requests Firecrawl or needs its AI summary/query options. Does not support PPTX.
 allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
 
 # firecrawl parse
+
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
 
 Turn a local document into clean markdown on disk.
 

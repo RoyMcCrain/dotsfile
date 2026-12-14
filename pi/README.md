@@ -2,7 +2,7 @@
 
 `pi/agent` is intended to be linked to Pi's global config directory
 (`~/.pi/agent`). Keep secrets out of this repository: use environment variables,
-Bitwarden CLI commands, or `~/.pi/agent/auth.json`.
+1Password CLI commands, or `~/.pi/agent/auth.json`.
 
 ## Install
 
@@ -451,35 +451,25 @@ when the primary provider is not OpenRouter.
 The balance comes from OpenRouter's management API (`GET /api/v1/credits`), not
 from the inference key (`OPEN_ROUTER_API_KEY`).
 
-**Credential flow (Bitwarden → Pi):**
+**Credential flow (1Password → Pi):**
 
-1. Store the management key in Bitwarden as the password item
-   `open-router-management-key` (same folder convention as other env keys).
-2. In a **fish** shell, unlock Bitwarden if needed, then run **`sync-key`**
-   (fish function — not bash):
+1. Store `OPEN_ROUTER_MANAGEMENT_KEY` in a dedicated [1Password Environment](../README.md#environments),
+   separate from the inference key. Pi and its child processes inherit this variable.
+2. Enable 1Password Desktop CLI integration. This extension is disabled by
+   default; to enable polling, remove `-extensions/openrouter-balance.ts` from
+   `pi/agent/settings.json`, then **fully restart** Pi through the Environment:
 
-   ```fish
-   bw-unlock   # if BW_SESSION is unset
-   sync-key open-router-management-key
+   ```sh
+   op run --environment '<environment-id>' -- pi
    ```
 
-   `sync-key` pulls the password from Bitwarden, writes it to macOS Keychain
-   (`security add-generic-password -s open-router-management-key`), and exports
-   `OPEN_ROUTER_MANAGEMENT_KEY` in the **current** fish session.
-3. On every new fish startup, `config.fish` reads that Keychain item and
-   `set -gx OPEN_ROUTER_MANAGEMENT_KEY …` (item name → env name:
-   `open-router-management-key` → `OPEN_ROUTER_MANAGEMENT_KEY`).
-4. To enable polling, remove `-extensions/openrouter-balance.ts` from
-   `pi/agent/settings.json`, then start or **fully restart** Pi from that fish
-   session so it loads the setting and inherits the variable. The extension
-   source is discovered by the `extensions/*.ts` glob (repo symlink under
-   `~/.pi/agent/extensions`).
+   The extension source is discovered by the `extensions/*.ts` glob (repo
+   symlink under `~/.pi/agent/extensions`).
 
 **`/reload` limits:** `/reload` reloads extensions and other Pi resources, but
-it does **not** re-read the parent shell environment. If you `sync-key` or export a new
-`OPEN_ROUTER_MANAGEMENT_KEY` after Pi is already running, quit Pi and start it
-again from the fish session that has the key — `/reload` alone will not pick up
-the new value.
+it does **not** re-read the parent shell environment. After changing the
+Environment or Pi setting, quit Pi and start it again with `op run` —
+`/reload` alone will not pick up the new value.
 
 Usage refreshes at session start and after each settled agent run. Run
 `/openrouter-balance` to force a refresh. Automatic failures stay silent and

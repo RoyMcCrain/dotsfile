@@ -3,23 +3,24 @@ name: firecrawl
 description: |
   Use Firecrawl to verify/fetch official source bodies, fill research gaps, handle JS pages, multi-page work, crawling, structured extraction, or explicit Firecrawl requests. Ordinary Web search/discovery defaults to `/grok-search`; do not trigger this skill as the generic search default. A simple fetch of a known public official raw-Markdown URL uses ax first; Firecrawl handles failures/non-Markdown fallback. Do NOT trigger for local file operations, git, deployments, or code editing. Classify cross-research first: multi-source, technical/design/dependency decisions, recent variable facts, or likely contradictions escalate to `/cross-research` (Grok Web Search + targeted Firecrawl + agy).
 allowed-tools:
-  - Bash(firecrawl *)
-  - Bash(npx firecrawl *)
+  - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
 
 # Firecrawl CLI
+
+All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/scripts/run.sh …` instead (including `--status`). When FIRECRAWL_ENV_ID is set, it uses op run; never retry via a bare CLI or npx on failure.
 
 Use Firecrawl to fetch and verify source bodies, supplement Grok Web Search, and handle complex site extraction.
 
 Before checking Firecrawl prerequisites or making verification requests, classify cross-research escalation under Web Research Rules. Ordinary search/discovery defaults to `/grok-search`; use Firecrawl for cited official-page verification, gaps, JS pages, multi-page research, map/crawl, structured extraction, explicit requests, or disclosed Grok-failure fallback. For a simple one-off retrieval from a known public official raw-Markdown URL, use ax HTTP/body mode first; validate HTTP success, final URL, and usable Markdown body. If it fails or returns incomplete/non-Markdown content (including HTML, login, or error pages), stop retrying and use Firecrawl on the corresponding official HTML page or official-site search. Reuse adequate `.firecrawl/` cache regardless of backend, preserving real source and fetch/cache date. No Firecrawl status/auth/install check is needed solely for an ax-qualifying fetch.
 
-Run `firecrawl --help` or `firecrawl <command> --help` for full option details.
+Run `~/.agents/skills/firecrawl-cli/scripts/run.sh --help` or `~/.agents/skills/firecrawl-cli/scripts/run.sh <command> --help` for full option details.
 
 If the task is to integrate Firecrawl into an application, add `FIRECRAWL_API_KEY` to a project, or choose endpoint usage in product code, use the `firecrawl-build` skills. If the task is an outcome workflow such as deep research, SEO audit, QA, lead generation, knowledge-base creation, dashboard reporting, shopping research, or website design-system extraction, use the `firecrawl-workflows` skills. They are already installed alongside this CLI skill when you run `firecrawl init`.
 
 ## Prerequisites
 
-Must be installed. Check with `firecrawl --status`.
+Must be installed. Check with `~/.agents/skills/firecrawl-cli/scripts/run.sh --status`.
 
 ```
   🔥 firecrawl cli v1.19.21
@@ -43,11 +44,11 @@ Before doing real work, verify the setup with one small request:
 
 ```bash
 mkdir -p .firecrawl
-firecrawl scrape "https://firecrawl.dev" -o .firecrawl/install-check.md
+~/.agents/skills/firecrawl-cli/scripts/run.sh scrape "https://firecrawl.dev" -o .firecrawl/install-check.md
 ```
 
 ```bash
-firecrawl search "query" --scrape --limit 3
+~/.agents/skills/firecrawl-cli/scripts/run.sh search "query" --scrape --limit 3
 ```
 
 ## Workflow

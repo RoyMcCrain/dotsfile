@@ -43,7 +43,6 @@
     "cloud-sql-proxy@latest",
     "grpcurl@latest",
     "temporal-cli@latest",
-    "bitwarden-cli@latest",
     "socat@latest",
     "ast-grep@latest",
     "sd@latest",
