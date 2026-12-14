@@ -832,19 +832,19 @@ EOF
 	export MODEL_ROLES_FILE="$real_catalog"
 	run "$RESOLVER" --list
 	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' codex.default impl.default impl.haiku impl.luna impl.muse research.xai review.claude review.codex | sort)" ]
+	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' codex.default impl.default impl.haiku impl.luna impl.muse interactive.claude interactive.codex research.xai review.claude review.codex | sort)" ]
 	for role in review.grok review.fugu review.muse review.deepseek route.fugu.base route.fugu.ultra impl.deepseek oss.design oss.impl oss.review; do
 		run "$RESOLVER" "$role"
 		[ "$status" -ne 0 ]
 		[[ "$output" == *"unknown model role"* ]]
 	done
-	for role in review.codex impl.default impl.haiku impl.luna impl.muse review.claude research.xai; do
+	for role in review.codex impl.default impl.haiku impl.luna impl.muse interactive.codex interactive.claude review.claude research.xai; do
 		run "$RESOLVER" "$role"
 		[ "$status" -eq 0 ]
 		case "$role" in
-		review.codex) [[ "$output" == openai/* ]] ;;
+		review.codex | interactive.codex) [[ "$output" == openai/* ]] ;;
 		impl.default | impl.luna) [[ "$output" == openai/* ]] ;;
-		impl.haiku | review.claude) [[ "$output" == claude-code/* ]] ;;
+		impl.haiku | review.claude | interactive.claude) [[ "$output" == claude-code/* ]] ;;
 		research.xai) [ "$output" = "xai/grok-4.7" ] ;;
 		impl.muse) [ "$output" = "meta/muse-spark-1.3-contributor:high" ] ;;
 		esac

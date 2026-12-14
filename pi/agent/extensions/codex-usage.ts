@@ -4,6 +4,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { queryClaudeUsage } from "../lib/claude-usage.ts";
 import { queryCodexUsage } from "../lib/codex-usage.ts";
+import { chooseStartupModel, startupEligible } from "../lib/default-model.ts";
 import {
   type ProviderName,
   renderUsageLines,
@@ -42,6 +43,10 @@ export default function codexUsage(pi: ExtensionAPI) {
   let generation = 0;
   let inFlight: AbortController | undefined;
   let lastAttemptAt: number | undefined;
+  // Set only while the startup refresh may still pick a model. Any cancel,
+  // manual model change, or agent start resolves and clears it, so a stale
+  // choice never runs and a waiting input is released.
+  let pendingStart: PromiseWithResolvers<void> | undefined;
   const rows = new Map<ProviderName, UsageRow>();
 
   const render = (ctx: ExtensionContext) => {
@@ -63,8 +68,14 @@ export default function codexUsage(pi: ExtensionAPI) {
     ctx.ui.setWidget(WIDGET_KEY, undefined);
   };
 
+  const finishStart = () => {
+    pendingStart?.resolve();
+    pendingStart = undefined;
+  };
+
   const cancelRefresh = () => {
     generation++;
+    finishStart();
     if (inFlight) {
       lastAttemptAt = undefined;
       inFlight.abort();
@@ -107,20 +118,57 @@ export default function codexUsage(pi: ExtensionAPI) {
   const refresh = (ctx: ExtensionContext, manual = false) => {
     if (ctx.mode !== "tui") {
       cancelRefresh();
-      return;
+      return undefined;
     }
-    if (!manual && (inFlight || cooldownActive())) return;
-    void runRefresh(ctx, manual);
+    if (!manual && (inFlight || cooldownActive())) return undefined;
+    return runRefresh(ctx, manual);
   };
 
-  pi.on("session_start", (_event, ctx) => {
+  // A failed refresh, lookup, or switch keeps the bootstrap and never disturbs
+  // the widget; the gate is released in every case so inputs never hang.
+  const settleStart = async (
+    ctx: ExtensionContext,
+    done: Promise<void>,
+    gate: PromiseWithResolvers<void>,
+  ) => {
+    try {
+      await done;
+      if (pendingStart !== gate) return;
+      const target = chooseStartupModel(rows);
+      const model = target &&
+        ctx.modelRegistry.find(target.provider, target.id);
+      if (model) await pi.setModel(model);
+    } catch {
+      // Keep the bootstrap model.
+    } finally {
+      if (pendingStart === gate) finishStart();
+    }
+  };
+
+  pi.on("session_start", (event, ctx) => {
     cancelRefresh();
     rows.clear();
     lastAttemptAt = undefined;
-    refresh(ctx);
+    const done = refresh(ctx);
+    if (!done || !startupEligible(event.reason, ctx)) return;
+    // One gate per eligible startup; a cancel resolves it and it no longer matches.
+    const gate = Promise.withResolvers<void>();
+    pendingStart = gate;
+    void settleStart(ctx, done, gate);
+  });
+
+  // An early prompt waits for the startup choice so it runs on that model.
+  pi.on("input", async () => {
+    await pendingStart?.promise;
+  });
+
+  // A custom run without an input must not inherit a stale startup choice.
+  pi.on("agent_start", () => {
+    finishStart();
   });
 
   pi.on("model_select", (_event, ctx) => {
+    finishStart();
     refresh(ctx);
   });
 
