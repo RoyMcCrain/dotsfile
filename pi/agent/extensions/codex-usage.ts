@@ -23,9 +23,12 @@ const collectors: Record<
   (signal: AbortSignal) => Promise<UsageRow>
 > = {
   Codex: (signal) =>
-    queryCodexUsage({ signal }).then(toCodexRow, () => ({
+    queryCodexUsage({ signal }).then(toCodexRow, (error) => ({
       provider: "Codex",
-      status: "unavailable",
+      // A revoked token needs `codex login`, not a retry.
+      status: /\b401\b|Unauthorized/.test(String(error?.message))
+        ? "auth"
+        : "unavailable",
     })),
   Claude: (signal) =>
     queryClaudeUsage({ signal }).catch(() => ({

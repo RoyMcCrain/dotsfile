@@ -227,7 +227,12 @@ const createCodexAppServer: CreateCodexAppServer = ({
 
     pending.delete(message.id);
     if (message.error !== undefined) {
-      request.reject(new Error("Codex app-server request failed"));
+      // Keep the server message so callers can tell auth failures apart.
+      const detail = isRecord(message.error) &&
+          typeof message.error.message === "string"
+        ? `: ${message.error.message}`
+        : "";
+      request.reject(new Error(`Codex app-server request failed${detail}`));
       return;
     }
     request.resolve(message);

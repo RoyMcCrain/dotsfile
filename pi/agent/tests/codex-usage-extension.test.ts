@@ -233,6 +233,35 @@ test("automatic Codex failure shows unavailable, keeps Claude, and respects the 
   }
 });
 
+test("a Codex 401 shows an auth error instead of a generic failure", async () => {
+  // Arrange
+  const fake = createFakePi();
+  const collectors = mockCollectors(() =>
+    Promise.reject(
+      new Error(
+        "failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized",
+      ),
+    )
+  );
+  try {
+    codexUsage(fake.pi as never);
+
+    // Act
+    await fake.dispatch(
+      "session_start",
+      fake.createCtx({ provider: "openai" }),
+    );
+    await setImmediate();
+
+    // Assert
+    assertTrue(
+      fake.renderWidget().join("\n").includes("Codex 残り: 認証エラー"),
+    );
+  } finally {
+    collectors.restore();
+  }
+});
+
 test("automatic refreshes respect the cooldown while manual refresh bypasses it", async () => {
   // Arrange
   const fake = createFakePi();
