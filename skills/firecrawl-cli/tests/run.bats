@@ -8,11 +8,16 @@ setup() {
 	mkdir -p "$HOME"
 	PATH="$BIN:/usr/bin:/bin"
 	export HOME PATH
+	unset FIRECRAWL_ENV_ID FIRECRAWL_OP_ACCOUNT DEVIN_OP_ACCOUNT OP_ACCOUNT
+	DEVIN_API_KEY="synthetic-devin-parent"
+	OPEN_ROUTER_API_KEY="synthetic-router-parent"
+	OPEN_ROUTER_MANAGEMENT_KEY="synthetic-management-parent"
+	FIRECRAWL_API_KEY="parent-secret-synthetic"
+	export DEVIN_API_KEY OPEN_ROUTER_API_KEY OPEN_ROUTER_MANAGEMENT_KEY FIRECRAWL_API_KEY
 	SCRIPT="$BATS_TEST_DIRNAME/../scripts/run.sh"
 	OP_ARGS="$TEST_ROOT/op-args"
 	FIRECRAWL_ARGS="$TEST_ROOT/firecrawl-args"
-	FIRECRAWL_API_KEY="parent-secret-synthetic"
-	export OP_ARGS FIRECRAWL_ARGS FIRECRAWL_API_KEY
+	export OP_ARGS FIRECRAWL_ARGS
 
 	cat >"$BIN/firecrawl" <<'EOF'
 #!/bin/bash
@@ -27,7 +32,7 @@ EOF
 	cat >"$BIN/op" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@" >"$OP_ARGS"
-[[ -z "${FIRECRAWL_API_KEY+x}" ]] || exit 91
+[[ -z "${FIRECRAWL_API_KEY+x}${DEVIN_API_KEY+x}${OPEN_ROUTER_API_KEY+x}${OPEN_ROUTER_MANAGEMENT_KEY+x}" ]] || exit 91
 [[ "${OP_STATUS:-0}" == 0 ]] || exit "$OP_STATUS"
 while [[ "$#" -gt 0 && "$1" != -- ]]; do shift; done
 [[ "$#" -gt 0 ]] || exit 92
@@ -38,8 +43,10 @@ EOF
 	chmod +x "$BIN/firecrawl" "$BIN/op"
 }
 
-@test "missing environment id preserves direct firecrawl invocation" {
+@test "missing environment id preserves direct firecrawl invocation even with a tool account" {
 	unset FIRECRAWL_ENV_ID
+	FIRECRAWL_OP_ACCOUNT='synthetic-firecrawl-account'
+	export FIRECRAWL_OP_ACCOUNT
 
 	run "$SCRIPT" 'arg with spaces' --value 'synthetic-value'
 
@@ -61,9 +68,11 @@ EOF
 	[ ! -e "$OP_ARGS" ]
 }
 
-@test "configured environment runs op with one id and forwards arguments without parent key" {
+@test "configured environment runs op with one id, ignores empty and other-tool accounts, and drops legacy keys" {
 	FIRECRAWL_ENV_ID='firecrawl_env-1'
-	export FIRECRAWL_ENV_ID
+	FIRECRAWL_OP_ACCOUNT=''
+	DEVIN_OP_ACCOUNT='synthetic-devin-account'
+	export FIRECRAWL_ENV_ID FIRECRAWL_OP_ACCOUNT DEVIN_OP_ACCOUNT
 
 	run "$SCRIPT" 'arg with spaces' --value 'synthetic-value'
 
@@ -84,6 +93,19 @@ EOF
 	[[ "$output" != *'firecrawl_env,synthetic-secret'* ]]
 	[ ! -e "$OP_ARGS" ]
 	[ ! -e "$FIRECRAWL_ARGS" ]
+}
+
+@test "tool-specific account is passed once before the command separator and overrides parent OP_ACCOUNT" {
+	FIRECRAWL_ENV_ID='firecrawl_env-1'
+	FIRECRAWL_OP_ACCOUNT='synthetic-firecrawl-account'
+	OP_ACCOUNT='synthetic-parent-account'
+	export FIRECRAWL_ENV_ID FIRECRAWL_OP_ACCOUNT OP_ACCOUNT
+
+	run "$SCRIPT" 'arg with spaces'
+
+	[ "$status" -eq 0 ]
+	[ "$(cat "$OP_ARGS")" = $'run\n--environment\nfirecrawl_env-1\n--account=synthetic-firecrawl-account\n--\nfirecrawl\narg with spaces' ]
+	[ "$(cat "$FIRECRAWL_ARGS")" = 'arg with spaces' ]
 }
 
 @test "op failure is returned without falling back to firecrawl" {
