@@ -11,7 +11,11 @@ setup() {
 	OP_LOG="$TEST_ROOT/op-args.jsonl"
 	OP_ENV_LOG="$TEST_ROOT/op-env.txt"
 	TOUCH_MARKER="$TEST_ROOT/touch-marker"
-	unset DEVIN_ENV_ID DEVIN_API_KEY
+	unset DEVIN_ENV_ID DEVIN_API_KEY DEVIN_OP_ACCOUNT FIRECRAWL_OP_ACCOUNT OP_ACCOUNT
+	FIRECRAWL_API_KEY="stale-firecrawl-parent"
+	OPEN_ROUTER_API_KEY="stale-router-parent"
+	OPEN_ROUTER_MANAGEMENT_KEY="stale-management-parent"
+	export FIRECRAWL_API_KEY OPEN_ROUTER_API_KEY OPEN_ROUTER_MANAGEMENT_KEY
 
 	FAKE_CLAUDE="$TEST_ROOT/fake_claude.sh"
 	FAKE_OP="$TEST_ROOT/op"
@@ -20,11 +24,15 @@ setup() {
 set -uo pipefail
 printf '%s\n' "$@" | jq -R . | jq -s . >>"$FAKE_OP_LOG"
 printf '%s\n' "${DEVIN_API_KEY-<unset>}" >>"$FAKE_OP_ENV"
+[[ -z "${FIRECRAWL_API_KEY+x}${DEVIN_API_KEY+x}${OPEN_ROUTER_API_KEY+x}${OPEN_ROUTER_MANAGEMENT_KEY+x}" ]] || exit 91
 if [[ "${FAKE_OP_FAIL:-0}" == 1 ]]; then
 	exit 42
 fi
-[[ "${1:-}" == run && "${2:-}" == --environment && "${4:-}" == -- ]] || exit 43
-shift 4
+[[ "${1:-}" == run && "${2:-}" == --environment ]] || exit 43
+shift 2
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+[[ $# -gt 0 ]] || exit 43
+shift
 export DEVIN_API_KEY="synthetic-op-key"
 exec "$@"
 EOF
@@ -182,9 +190,10 @@ assert_prompt_includes() {
 	[ ! -e "$PROMPT_LOG" ]
 }
 
-@test "DEVIN_ENV_ID wraps both connection gates and final claude invocation without inheriting API key" {
+@test "DEVIN_ENV_ID wraps both connection gates and final claude invocation without inheriting keys or other-tool account" {
 	export DEVIN_ENV_ID="synthetic_env-1"
 	export DEVIN_API_KEY="stale-parent-key"
+	export FIRECRAWL_OP_ACCOUNT="synthetic-firecrawl-account"
 	run_devin_wiki ask "question"
 
 	[ "$status" -eq 0 ]
@@ -195,9 +204,10 @@ assert_prompt_includes() {
 	[ "$(rg -c '^<unset>$' "$OP_ENV_LOG")" -eq 3 ]
 }
 
-@test "empty DEVIN_ENV_ID preserves existing CLI environment" {
+@test "empty DEVIN_ENV_ID preserves existing CLI environment and ignores account without ID" {
 	export DEVIN_ENV_ID=""
 	export DEVIN_API_KEY="synthetic-parent-key"
+	export DEVIN_OP_ACCOUNT="synthetic-devin-account"
 	run_devin_wiki ask "question"
 
 	[ "$status" -eq 0 ]
@@ -225,6 +235,17 @@ assert_prompt_includes() {
 	[ ! -e "$PROMPT_LOG" ]
 	[ ! -e "$ARGS_LOG" ]
 	jq -e -s 'length == 1' "$OP_LOG"
+}
+
+@test "DEVIN_OP_ACCOUNT adds one account flag to every op call and overrides parent OP_ACCOUNT" {
+	export DEVIN_ENV_ID="synthetic_env-1"
+	export DEVIN_OP_ACCOUNT="synthetic-devin-account"
+	export OP_ACCOUNT="synthetic-parent-account"
+	run_devin_wiki ask "question"
+
+	[ "$status" -eq 0 ]
+	jq -e -s 'length == 3' "$OP_LOG"
+	jq -e -s --arg claude "$FAKE_CLAUDE" 'all(.[]; .[0:6] == ["run", "--environment", "synthetic_env-1", "--account=synthetic-devin-account", "--", $claude]) and [.[] | .[6]] == ["mcp", "mcp", "-p"]' "$OP_LOG"
 }
 
 @test "prompt includes read-only and untrusted-content constraints" {

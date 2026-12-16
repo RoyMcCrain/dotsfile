@@ -115,12 +115,18 @@ end
 | `OPEN_ROUTER_API_KEY` | 使用する推論 CLI のみ |
 | `OPEN_ROUTER_MANAGEMENT_KEY` | 任意の Pi 残高 extension（既定で無効）専用の別 Environment |
 
-Firecrawl / Devin は専用の ID だけを設定し、その端末からエージェントを起動し直します。プロジェクトごとに異なる場合は上記の `.envrc` に設定します。ID があるときだけ各 runner が `op run` を使います。ID 未設定なら従来の CLI 認証を使い、`op run` 失敗時は別の認証で再試行しません。
+Firecrawl / Devin の runner は、`*_ENV_ID` があれば `op run` を使い、失敗時は別の認証で再試行しません。ID 未設定なら従来の CLI 認証を使います。
+
+端末ごとの設定例（`~/.config/fish/conf.d/1password-environments.fish`）。API キーは書かず、Environment ID とサインインアドレスだけを設定します。
 
 ```fish
-set -gx FIRECRAWL_ENV_ID '<firecrawl-id>'
-set -gx DEVIN_ENV_ID '<devin-id>'
+set -gx FIRECRAWL_ENV_ID '<firecrawl-env-id>'
+set -gx FIRECRAWL_OP_ACCOUNT '<your-firecrawl-account>.1password.com'
+set -gx DEVIN_ENV_ID '<devin-env-id>'
+set -gx DEVIN_OP_ACCOUNT '<your-devin-account>.1password.com'
 ```
+
+複数アカウントの場合は `OP_ACCOUNT` をグローバルに固定せず、各 `*_OP_ACCOUNT` で指定します。単一アカウントならこの指定は省略できます。プロジェクト別に切り替える場合は、上記の `.envrc` で ID とアカウントを一緒に設定します。設定後は新しい Fish を開き、エージェントを起動し直してください。
 
 既存 vault 項目を参照する場合に限り、`.env.op` に `API_KEY=op://Vault/item/field` のような参照を書き、`op run --env-file=./.env.op -- pnpm dev` を使えます。Local .env file が必要なら **Environment > Connect > Local .env file** を利用できます（macOS/Linux の FIFO）。承認後、1Password がロックされるまで他プロセスも読み取れます。並行アクセスや Vite の監視と相性が悪い場合があります。
 
@@ -130,11 +136,11 @@ set -gx DEVIN_ENV_ID '<devin-id>'
 
 macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を有効化します（CLI 統合とは別設定）。`IdentityAgent` の公式ソケットは `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` です。
 
-#### 1Password でコミット署名（macOS）
+#### 1Password でコミット署名（macOS / WSL）
 
 1. 1Password の SSH 項目から**公開鍵だけ**を `~/.ssh/1password-github.pub` に保存し、GitHub にも [Signing key](https://github.com/settings/ssh/new) として追加します。認証用に登録済みでも署名用の登録は別です。
 2. 検証用に `~/.ssh/1password-allowed-signers` を用意します。1 行の形式は `gitのメール,jjのメール namespaces="git" ssh-ed25519 公開鍵本体` です。許可する本人のメールアドレスだけを指定します。
-3. 両ファイルを準備して `scripts/build_env/setup.sh` を実行すると、macOS だけで `op-ssh-sign` が有効になります。Git はコミット時、jj は `jj git push` 時に自分の未署名の可変コミットに署名します。WSL の署名設定は変更しません。
+3. 両ファイルを準備して `scripts/build_env/setup.sh` を実行すると、macOS では `op-ssh-sign`、WSL では `~/.1password-ssh-agent.sock` に固定した `ssh-keygen`（`1password-ssh-sign`）が有効になります。Git はコミット時、jj は `jj git push` 時に自分の未署名の可変コミットに署名します。
 
 #### gcloud IAP と Fleet（macOS）
 
@@ -145,7 +151,9 @@ macOS は SSH キー項目を 1Password に登録し、Desktop の SSH agent を
 
 #### WSL
 
-WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe` と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。
+WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet 版は `setup.sh` が `~/.local/bin/op.exe` にリンク）と Desktop の SSH agent 連携を有効にします。ほかの agent と競合しないよう確認してください。
+
+WSL では `setup.sh` が `~/.local/bin/op` に `scripts/wsl/op` をリンクします。Linux 版 `op` は不要です。`op run --environment <ID> -- <cmd>` だけは Environment の変数名を `WSLENV`（Windows→WSL の `/u`）に載せ、`wsl.exe` 経由で WSL のコマンドを親の環境変数ごと起動します。秘密が1つでも届かなければ、親の同名の値で実行せず失敗します。それ以外は `op.exe` にそのまま渡します。複数アカウントがある場合は `--account` か `OP_ACCOUNT` を指定します。`--env-file` は未対応です。
 
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 

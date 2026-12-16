@@ -159,6 +159,23 @@ EOF
 	done
 }
 
+@test 'WSL links WinGet op.exe into ~/.local/bin for 1Password Desktop integration' {
+	cat >"$BIN/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Linux synthetic-microsoft\n'
+EOF
+	chmod +x "$BIN/uname"
+	op_exe="$TEST_ROOT/Users/win/AppData/Local/Microsoft/WinGet/Packages/AgileBits.1Password.CLI_Microsoft.Winget.Source_8wekyb3d8bbwe/op.exe"
+	mkdir -p "$(dirname "$op_exe")"
+	printf 'synthetic op.exe\n' >"$op_exe"
+	mkdir -p "$REPO/scripts/wsl"
+	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
+	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	[ "$status" -eq 0 ]
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/op.exe")" = "$op_exe" ]
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/op")" = "$(realpath "$REPO")/scripts/wsl/op" ]
+}
+
 @test 'retired exact repository links are removed from both skill roots only' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
 	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key; do
@@ -300,10 +317,12 @@ EOF
 }
 
 stub_kernel() {
-	local kernel=$1
+	local kernel=$1 release=${2:-synthetic-generic}
 	cat >"$BIN/uname" <<EOF
 #!/usr/bin/env bash
-if [[ \$# -eq 1 && \$1 == -s ]]; then printf '%s\n' '$kernel'; else exec /usr/bin/uname "\$@"; fi
+if [[ \$# -eq 1 && \$1 == -s ]]; then printf '%s\n' '$kernel'; exit; fi
+if [[ \$# -eq 1 && \$1 == -r ]]; then printf '%s\n' '$release'; exit; fi
+exec /usr/bin/uname "\$@"
 EOF
 	chmod +x "$BIN/uname"
 }
@@ -314,6 +333,19 @@ prepare_1password() {
 	printf 'synthetic-signer synthetic-public-key\n' >"$HOME_FIXTURE/.ssh/1password-allowed-signers"
 	printf 'synthetic git signing config\n' >"$REPO/gitconfig.1password"
 	printf 'synthetic jj signing config\n' >"$REPO/jjconfig.1password.toml"
+	mkdir -p "$REPO/scripts/wsl"
+	printf 'synthetic WSL git signing config\n' >"$REPO/gitconfig.1password-wsl"
+	printf 'synthetic WSL jj signing config\n' >"$REPO/jjconfig.1password-wsl.toml"
+	printf '#!/bin/sh\n' >"$REPO/scripts/wsl/1password-ssh-sign"
+}
+
+@test 'WSL links WSL signing configs and the agent-pinned signer when key files exist' {
+	stub_kernel Linux 6.6.0-microsoft-standard-WSL2
+	prepare_1password
+	run_setup
+	[ "$(readlink "$HOME_FIXTURE/.config/git/1password-signing.inc")" = "$(realpath "$REPO")/gitconfig.1password-wsl" ]
+	[ "$(readlink "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml")" = "$(realpath "$REPO")/jjconfig.1password-wsl.toml" ]
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/1password-ssh-sign")" = "$(realpath "$REPO")/scripts/wsl/1password-ssh-sign" ]
 }
 
 @test 'macOS links 1Password signing configs when both prepared key files exist' {
@@ -324,7 +356,7 @@ prepare_1password() {
 	[ "$(readlink "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml")" = "$(realpath "$REPO")/jjconfig.1password.toml" ]
 }
 
-@test 'signing configs are not linked without both prepared files or outside Darwin' {
+@test 'signing configs are not linked without both prepared files or on non-WSL Linux' {
 	stub_kernel Darwin
 	prepare_1password
 	rm "$HOME_FIXTURE/.ssh/1password-allowed-signers"

@@ -97,8 +97,12 @@ main() {
 
 	if [[ -n "${DEVIN_ENV_ID:-}" ]]; then
 		[[ "$DEVIN_ENV_ID" =~ ^[a-zA-Z0-9_-]+$ ]] || die "invalid DEVIN_ENV_ID (expected one environment ID)"
-		unset DEVIN_API_KEY
-		CLAUDE_CMD=(op run --environment "$DEVIN_ENV_ID" -- "${CLAUDE_CMD[@]}")
+		unset DEVIN_API_KEY FIRECRAWL_API_KEY OPEN_ROUTER_API_KEY OPEN_ROUTER_MANAGEMENT_KEY
+		if [[ -n "${DEVIN_OP_ACCOUNT:-}" ]]; then
+			CLAUDE_CMD=(op run --environment "$DEVIN_ENV_ID" --account="$DEVIN_OP_ACCOUNT" -- "${CLAUDE_CMD[@]}")
+		else
+			CLAUDE_CMD=(op run --environment "$DEVIN_ENV_ID" -- "${CLAUDE_CMD[@]}")
+		fi
 	fi
 
 	require_devin_connected
