@@ -170,6 +170,26 @@ run_zsh_profile() {
 	[ ! -e "$OP_CALL_LOG" ]
 }
 
+# --- 1Password SSH agent ---
+
+@test "fish config points SSH_AUTH_SOCK at the macOS 1Password agent socket" {
+	link_repo_config
+	write_devbox_fish_stub
+	local sock_dir="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t"
+	mkdir -p "$sock_dir"
+	# Bind relative to stay under the unix socket path length limit.
+	(cd "$sock_dir" && python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind("agent.sock")')
+
+	run run_fish "
+		set -gx SSH_AUTH_SOCK /tmp/launchd-default
+		source '$HOME/.config/fish/config.fish'
+		echo \"sock:\$SSH_AUTH_SOCK\"
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"sock:$sock_dir/agent.sock"* ]]
+}
+
 # --- PNPM PATH (fish) ---
 
 @test "fish config appends PNPM_HOME/bin including nonexistent directory" {
