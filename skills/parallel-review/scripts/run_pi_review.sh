@@ -167,6 +167,7 @@ build_pi_command() {
 	local input_path
 
 	review_cmd=("${PI_REVIEW_BIN:-pi}" -p --model "$model" --system-prompt "$SYSTEM_PROMPT"
+		--append-system-prompt "$SCRIPT_DIR/../../../agents/rules/japanese-writing.md"
 		--no-session --no-skills --no-prompt-templates --no-context-files
 		--no-approve --no-extensions --no-tools)
 	# The claude-code provider exists only in the pi-claude-code package, so load

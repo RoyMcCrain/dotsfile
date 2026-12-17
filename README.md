@@ -62,13 +62,18 @@ devbox global install
 
 ## AI Tools
 
-Claude Code, Codex CLI, Antigravity CLI (agy) の設定を管理。
+Claude Code、Pi、Codex CLI、Antigravity CLI (agy) の設定を管理する。
 
 ```
 claude/        → ~/.claude/                  # rules, skills, hooks
-codex/         → ~/.codex/                   # AGENTS.md, instructions.md
+pi/agent/      → ~/.pi/agent/                # APPEND_SYSTEM.md, extensions
+codex/         → ~/.codex/                   # instructions.md, hooks
 antigravity/   → ~/.gemini/antigravity-cli/  # AGENTS.md, instructions.md (旧 Gemini CLI)
 ```
+
+共通ルールは `agents/rules/` の 7 ファイル（language, japanese-writing, testing, principles, typescript, required-tools, vcs）で管理する。Claude Code、Antigravity、`~/.agents/rules/` からは、リンクを通じてこれらのファイルが直接読み込まれる。
+
+Pi と Codex では、共通ルールと各ツールの設定をまとめた `AGENTS.md` が `~/.agents/generated/` に生成される。共通ルールまたは `pi/agent/AGENTS.md`、`codex/AGENTS.md` を変更したら、`bash scripts/build_env/sync_agent_rules.sh` を実行して再生成する。
 
 ## 1Password CLI
 

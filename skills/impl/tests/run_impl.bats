@@ -353,6 +353,11 @@ set_haiku_model() {
 	args_has_prefix_pair --tools "read,bash,edit,write"
 	args_contains "Implement the supplied task directly."
 	jq -e 'map(select(. == "--system-prompt")) | length == 1' "$ARGS_LOG" >/dev/null
+	local rule_arg rule_path
+	rule_arg=$(jq -r '.[index("--append-system-prompt") + 1]' "$ARGS_LOG")
+	rule_path=$(realpath "$rule_arg")
+	[ "$rule_path" = "$(realpath "$REPO_ROOT/agents/rules/japanese-writing.md")" ]
+	[ -r "$rule_path" ]
 	if args_contains "--no-tools"; then
 		false
 	fi

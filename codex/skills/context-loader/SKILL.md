@@ -16,7 +16,7 @@ Load shared project context from `~/.claude/` directory.
 ## Workflow
 
 1. Identify project name from current directory (e.g., `basename $(pwd)`)
-2. Read `~/.claude/rules/` for global coding rules
+2. Read any shared rules in `~/.agents/rules/` not already in context. In `~/.claude/rules/`, read only the additional rules whose filenames are absent from the shared directory.
 3. Read `~/.claude/docs/projects/{project-name}/DESIGN.md` for project design decisions
 4. Check `~/.claude/docs/projects/{project-name}/libraries/` for library constraints
 5. Execute task with loaded context

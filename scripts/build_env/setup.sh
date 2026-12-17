@@ -133,6 +133,7 @@ fi
 
 for item in settings.json statusline.sh; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done
 for item in agents commands hooks rules skills sandbox; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done
+bash "$BASE_DIR/scripts/build_env/sync_agent_rules.sh"
 if [[ -f "$BASE_DIR/claude/mcp-servers.json" ]] && command -v jq >/dev/null && command -v claude >/dev/null; then
 	while IFS= read -r name; do
 		claude mcp remove -s user "$name" >/dev/null 2>&1 || true
@@ -148,9 +149,10 @@ link_managed "$BASE_DIR/antigravity/skills/context-loader" "$HOME/.gemini/antigr
 
 pi_models_link="$HOME/.pi/agent/models.json"
 if [[ -L "$pi_models_link" && ! -e "$pi_models_link" && $(readlink "$pi_models_link") == "$BASE_DIR/pi/agent/models.json" ]]; then rm -- "$pi_models_link"; fi
-for item in AGENTS.md APPEND_SYSTEM.md settings.json model-roles.json resolve-model.sh extensions lib; do
+for item in APPEND_SYSTEM.md settings.json model-roles.json resolve-model.sh extensions lib; do
 	link_managed "$BASE_DIR/pi/agent/$item" "$HOME/.pi/agent/$item"
 done
+link_managed "$HOME/.agents/generated/pi-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
 # Read and validate the authoritative inventory once before distributing shared skills.
 shared_skill_inventory_text=$(bash "$BASE_DIR/scripts/build_env/list_shared_agent_skills.sh" "$BASE_DIR")
 [[ -n "$shared_skill_inventory_text" ]] || {
@@ -158,7 +160,8 @@ shared_skill_inventory_text=$(bash "$BASE_DIR/scripts/build_env/list_shared_agen
 	exit 1
 }
 mkdir -p "$HOME/.codex/skills"
-for item in AGENTS.md instructions.md hooks.json hooks; do link_managed "$BASE_DIR/codex/$item" "$HOME/.codex/$item"; done
+for item in instructions.md hooks.json hooks; do link_managed "$BASE_DIR/codex/$item" "$HOME/.codex/$item"; done
+link_managed "$HOME/.agents/generated/codex-AGENTS.md" "$HOME/.codex/AGENTS.md"
 bash "$BASE_DIR/scripts/build_env/setup_codex_config.sh" "$BASE_DIR"
 link_managed "$BASE_DIR/codex/fugu.json" "$HOME/.codex/fugu.json"
 if [[ ! -e "$HOME/.codex/fugu.config.toml" && ! -L "$HOME/.codex/fugu.config.toml" ]]; then cp "$BASE_DIR/codex/fugu.config.toml.example" "$HOME/.codex/fugu.config.toml"; fi
