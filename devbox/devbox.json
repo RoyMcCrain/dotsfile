@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.16.0/.schema/devbox.schema.json",
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.23.1/.schema/devbox.schema.json",
   "packages": [
     "uv@latest",
     "rustup@latest",
@@ -10,7 +10,7 @@
     "fd@latest",
     "fish@latest",
     "fzf@latest",
-    "gh@latest",
+    "github:NixOS/nixpkgs/nixpkgs-unstable#gh",
     "ghq@latest",
     "go@latest",
     "gopls@latest",
