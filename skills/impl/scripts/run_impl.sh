@@ -351,6 +351,7 @@ main() {
 	export PI_CODING_AGENT_DIR="$temp_config_dir" PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0
 
 	pi_command=("$impl_bin" -p --mode json --model "$resolved_model" --system-prompt "$SYSTEM_PROMPT"
+		--append-system-prompt "$SCRIPT_DIR/../../../agents/rules/japanese-writing.md"
 		--no-session --no-skills --no-prompt-templates --no-context-files --no-extensions --no-mcp --no-approve)
 	if [[ "$role" == impl.muse ]]; then
 		PI_OSS_APPROVED_FILES="$temp_config_dir/approved.json"

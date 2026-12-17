@@ -25,13 +25,15 @@ older versions have not been verified here.
 ## Link this config
 
 The dotfiles setup scripts link the tracked files into `~/.pi/agent` without
-touching `auth.json`. `pi/agent/AGENTS.md` is Pi's global context file:
+touching `auth.json`. Run the following command to generate and link Pi's global context file:
 
 ```bash
 ./scripts/build_env/setup.sh
 ```
 
-For one-off testing without symlinks:
+`~/.pi/agent/AGENTS.md` links to `~/.agents/generated/pi-AGENTS.md`, which combines the seven shared rules in `agents/rules/` (language, japanese-writing, testing, principles, typescript, required-tools, vcs) with `pi/agent/AGENTS.md`. After changing any shared rule or `pi/agent/AGENTS.md`, run `bash scripts/build_env/sync_agent_rules.sh` to regenerate the file.
+
+For one-off testing without symlinks, the following commands use `pi/agent/AGENTS.md` without the shared rules:
 
 ```bash
 PI_CODING_AGENT_DIR=$PWD/pi/agent pi --list-models

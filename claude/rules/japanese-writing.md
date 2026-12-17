@@ -1,0 +1,1 @@
+../../agents/rules/japanese-writing.md

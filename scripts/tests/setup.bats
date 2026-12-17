@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+RULE_NAMES=(language japanese-writing testing principles typescript required-tools vcs)
+
 setup() {
 	TEST_ROOT="$BATS_TEST_TMPDIR/setup-fixture"
 	REPO="$TEST_ROOT/repo"
@@ -10,6 +12,7 @@ setup() {
 	cp "$BATS_TEST_DIRNAME/../obsidian/obsidian-local" "$REPO/scripts/obsidian/"
 	cp "$BATS_TEST_DIRNAME/../build_env/setup_codex_config.sh" "$REPO/scripts/build_env/"
 	cp "$BATS_TEST_DIRNAME/../build_env/list_shared_agent_skills.sh" "$REPO/scripts/build_env/"
+	cp "$BATS_TEST_DIRNAME/../build_env/sync_agent_rules.sh" "$REPO/scripts/build_env/"
 	cat >"$REPO/pi/agent/resolve-model.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'synthetic-model\n'
@@ -34,6 +37,13 @@ EOF
 	mkdir -p "$REPO/pi/agent"
 	printf '{"synthetic":true}\n' >"$REPO/pi/agent/model-roles.json"
 	mkdir -p "$REPO/claude/commands" "$REPO/antigravity/skills/context-loader" "$REPO/codex/hooks" "$REPO/codex/skills" "$REPO/pi/agent/extensions" "$REPO/pi/agent/lib"
+	mkdir -p "$REPO/claude/rules" "$REPO/agents/rules"
+	for name in "${RULE_NAMES[@]}"; do
+		printf -- '---\ntrigger: always_on\n---\n\nsynthetic %s rule\n' "$name" >"$REPO/agents/rules/$name.md"
+		ln -s "../../agents/rules/$name.md" "$REPO/claude/rules/$name.md"
+	done
+	printf 'synthetic pi base\n' >"$REPO/pi/agent/AGENTS.md"
+	printf 'synthetic codex base\n' >"$REPO/codex/AGENTS.md"
 	printf '{"mcpServers":{}}\n' >"$REPO/claude/mcp-servers.json"
 	cat >"$BIN/git" <<'EOF'
 #!/usr/bin/env bash
@@ -65,6 +75,14 @@ EOF
 }
 
 run_setup() { env -i HOME="$HOME_FIXTURE" PATH="$PATH" bash "$REPO/scripts/build_env/setup.sh"; }
+run_sync() { env -i HOME="$HOME_FIXTURE" PATH="$PATH" bash "$REPO/scripts/build_env/sync_agent_rules.sh"; }
+
+# Print the expected generated AGENTS.md for base name $1 using the synthetic fixture rules.
+expected_agents() {
+	local base=$1 name
+	for name in "${RULE_NAMES[@]}"; do printf 'synthetic %s rule\n\n' "$name"; done
+	printf 'synthetic %s base\n' "$base"
+}
 
 @test 'fresh setup delivers Codex native overrides to Pi and Codex and preserves user-owned Codex dirs' {
 	mkdir -p "$HOME_FIXTURE/.codex/skills/codex-review" "$HOME_FIXTURE/.codex/skills/sample"
@@ -84,6 +102,99 @@ run_setup() { env -i HOME="$HOME_FIXTURE" PATH="$PATH" bash "$REPO/scripts/build
 	[ -d "$HOME_FIXTURE/.codex/skills/sample" ]
 	[ ! -L "$HOME_FIXTURE/.codex/skills/sample" ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/sample/data")" = 'ordinary user data' ]
+}
+
+@test 'shared rule generation writes all seven rules once in order without YAML headers' {
+	local expected="$TEST_ROOT/expected"
+
+	run_setup
+
+	expected_agents pi >"$expected"
+	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
+	expected_agents codex >"$expected"
+	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/codex-AGENTS.md"
+	[ "$(readlink "$HOME_FIXTURE/.pi/agent/AGENTS.md")" = "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md" ]
+	[ "$(readlink "$HOME_FIXTURE/.codex/AGENTS.md")" = "$HOME_FIXTURE/.agents/generated/codex-AGENTS.md" ]
+}
+
+@test 'setup links all seven shared rules to Claude, Antigravity and neutral agent paths' {
+	local shared name
+
+	run_setup
+
+	for name in "${RULE_NAMES[@]}"; do
+		shared="$(realpath "$REPO")/agents/rules/$name.md"
+		[ "$(realpath "$HOME_FIXTURE/.claude/rules/$name.md")" = "$shared" ]
+		[ "$(readlink "$HOME_FIXTURE/.gemini/config/rules/$name.md")" = "$shared" ]
+		[ "$(readlink "$HOME_FIXTURE/.agents/rules/$name.md")" = "$shared" ]
+	done
+	[ ! -e "$HOME_FIXTURE/.cursor" ]
+	[ ! -e "$HOME_FIXTURE/.copilot" ]
+}
+
+@test 'sync script refreshes generated AGENTS after a shared rule change from another directory' {
+	run_setup
+	printf -- '---\ntrigger: always_on\n---\n\nupdated testing rule\n' >"$REPO/agents/rules/testing.md"
+	local expected="$TEST_ROOT/expected"
+	for name in "${RULE_NAMES[@]}"; do
+		if [[ $name == testing ]]; then printf 'updated testing rule\n\n'; else printf 'synthetic %s rule\n\n' "$name"; fi
+	done >"$expected"
+	printf 'synthetic pi base\n' >>"$expected"
+
+	(cd "$TEST_ROOT" && run_sync && run_sync)
+
+	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
+}
+
+@test 'sync script keeps generated files when an agent base is empty' {
+	run_setup
+	local expected="$TEST_ROOT/expected"
+	expected_agents pi >"$expected"
+	: >"$REPO/codex/AGENTS.md"
+
+	run run_sync
+
+	[ "$status" -ne 0 ]
+	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
+}
+
+@test 'sync script keeps generated files when a shared rule is missing' {
+	run_setup
+	local expected="$TEST_ROOT/expected"
+	expected_agents pi >"$expected"
+	rm -- "$REPO/agents/rules/vcs.md"
+
+	run run_sync
+
+	[ "$status" -ne 0 ]
+	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
+}
+
+@test 'sync script keeps both generated files when a shared rule has only a header' {
+	run_setup
+	local expected_pi="$TEST_ROOT/expected-pi" expected_codex="$TEST_ROOT/expected-codex"
+	expected_agents pi >"$expected_pi"
+	expected_agents codex >"$expected_codex"
+	printf -- '---\ntrigger: always_on\n---\n\n \t\n' >"$REPO/agents/rules/testing.md"
+	printf -- '---\ntrigger: always_on\n---\n\nchanged language rule\n' >"$REPO/agents/rules/language.md"
+
+	run run_sync
+
+	[ "$status" -ne 0 ]
+	cmp -s "$expected_pi" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
+	cmp -s "$expected_codex" "$HOME_FIXTURE/.agents/generated/codex-AGENTS.md"
+}
+
+@test 'sync script keeps foreign rule links and dangling links and fills missing ones' {
+	mkdir -p "$HOME_FIXTURE/.gemini/config/rules" "$HOME_FIXTURE/.agents/rules"
+	ln -s "$TEST_ROOT/missing-rule" "$HOME_FIXTURE/.gemini/config/rules/japanese-writing.md"
+	printf 'owned rule\n' >"$HOME_FIXTURE/.agents/rules/testing.md"
+
+	run_setup
+
+	[ "$(readlink "$HOME_FIXTURE/.gemini/config/rules/japanese-writing.md")" = "$TEST_ROOT/missing-rule" ]
+	[ "$(cat "$HOME_FIXTURE/.agents/rules/testing.md")" = 'owned rule' ]
+	[ -L "$HOME_FIXTURE/.agents/rules/vcs.md" ]
 }
 
 @test 'setup retires only dangling Pi models link targeting this repository' {

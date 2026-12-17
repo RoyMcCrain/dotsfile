@@ -303,6 +303,12 @@ assert_runner_signal() {
 	jq -e 'index("--no-tools")' "$ARGS_LOG" >/dev/null
 	assert_tools_absent
 
+	local rule_arg rule_path
+	rule_arg=$(jq -r '.[index("--append-system-prompt") + 1]' "$ARGS_LOG")
+	rule_path=$(realpath "$rule_arg")
+	[ "$rule_path" = "$(realpath "$BATS_TEST_DIRNAME/../../../agents/rules/japanese-writing.md")" ]
+	[ -r "$rule_path" ]
+
 	model=$(jq -r '.[index("--model") + 1]' "$ARGS_LOG")
 	[ "$model" = "provider/model:medium" ]
 	jq -e --arg patch "@$PATCH" 'index($patch)' "$ARGS_LOG" >/dev/null

@@ -10,7 +10,7 @@
 - ドキュメントの比較・要約
 
 ## Required Tools (MUST)
-- Hard requirements: `fd` not `find`, `rg` not recursive `grep`, plus `jq`/`yq`, `ast-grep`, `sd`, `taplo`, `shellcheck`/`shfmt`. Canonical: `~/.claude/rules/required-tools.md`.
+- MUST read `~/.agents/rules/required-tools.md` and follow it. These are hard requirements.
 
 ## Output
 - 調査結果は `~/.claude/docs/research/` に保存を推奨
