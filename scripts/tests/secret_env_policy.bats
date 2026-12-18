@@ -159,6 +159,15 @@ invoke_hook() {
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }
 
+@test "Bash denies commands when hook cwd cannot be entered" {
+	root="$BATS_TEST_TMPDIR/inaccessible-cwd"
+	mkdir -p "$root"
+	chmod 600 "$root"
+	run invoke_hook "$(jq -cn --arg cwd "$root" '{cwd:$cwd,tool_name:"Bash",tool_input:{command:"cat /etc/passwd"}}')"
+	chmod 700 "$root"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+}
+
 @test "Grep and Glob deny split path and relative name for protected credential files" {
 	root="$BATS_TEST_TMPDIR/split"
 	mkdir -p "$root/.pi/agent"

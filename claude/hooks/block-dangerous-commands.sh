@@ -11,8 +11,14 @@ search_path=$(printf '%s' "$input" | jq -r '.tool_input.path // ""')
 search_pattern=$(printf '%s' "$input" | jq -r '.tool_input.pattern // ""')
 search_glob=$(printf '%s' "$input" | jq -r '.tool_input.glob // ""')
 hook_cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
-# 相対パスは Claude 側の cwd を基準に解決する
-if [[ -n "$hook_cwd" && -d "$hook_cwd" ]]; then cd -- "$hook_cwd" || exit 0; fi
+secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
+# 相対パスは Claude 側の cwd を基準に解決する。cwd へ入れない場合は fail-closed にする
+if [[ -n "$hook_cwd" && -d "$hook_cwd" ]]; then
+	if ! cd -- "$hook_cwd" 2>/dev/null; then
+		echo "$secret_block_msg"
+		exit 0
+	fi
+fi
 block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"mainへのpushはClaude内では実行禁止です。手動で実行してください。"}}'
 
 # jj git push: 引数なし or -b main を拒否
@@ -26,8 +32,6 @@ if printf '%s' "$command" | rg -q 'git push\s+\S+\s+main|git push\s*(;|&&|\||$)'
 	echo "$block_msg"
 	exit 0
 fi
-
-secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
 
 # POSIX ERE。[[ =~ ]] で使う。大文字小文字は nocasematch で区別しない
 FIXED_SECRET_RE='(^|/)\.pi/agent/auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)etc/samba/creds-nas'
