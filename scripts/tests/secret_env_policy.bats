@@ -112,15 +112,58 @@ invoke_hook() {
 	done
 }
 
-@test "settings denies protected paths for file search tools and registers their hook" {
+@test "settings denies protected Read paths, has no Grep or Glob deny rules, and registers the hook" {
 	run jq -e '
-    def protected_rules($tool):
-      [$tool + "(~/.config/gh/**)", $tool + "(~/.pi/agent/auth.json)", $tool + "(~/.ssh/**)", $tool + "(/etc/samba/creds-nas)", $tool + "(**/.env)", $tool + "(**/.env.local)", $tool + "(**/.envrc.local)"];
+    def read_rules:
+      ["Read(~/.config/gh/**)", "Read(~/.pi/agent/auth.json)", "Read(~/.ssh/**)", "Read(//etc/samba/creds-nas)", "Read(**/.env)", "Read(**/.env.local)", "Read(**/.envrc.local)"];
     (.permissions.deny | index("Read(**/.env.*.local)")) == null and
-    ((protected_rules("Read") - .permissions.deny) | length) == 0 and
-    ((protected_rules("Grep") - .permissions.deny) | length) == 0 and
-    ((protected_rules("Glob") - .permissions.deny) | length) == 0 and
+    ((read_rules - .permissions.deny) | length) == 0 and
+    ([.permissions.deny[] | select(startswith("Grep(") or startswith("Glob("))] | length) == 0 and
     ([.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep|Glob") | .hooks[] | select(.command | startswith("\"$HOME\"/.claude/hooks/block-dangerous-commands.sh"))] | length) == 1
   ' "$SETTINGS"
 	[ "$status" -eq 0 ]
+}
+
+@test "Read resolves symlink with protected name to non-protected target" {
+	root="$BATS_TEST_TMPDIR/symlink-read"
+	mkdir -p "$root/fx"
+	printf '%s\n' secret >"$root/fx/runtime.conf"
+	ln -s runtime.conf "$root/fx/.env.production"
+	run invoke_hook "$(jq -cn --arg path "$root/fx/.env.production" '{tool_name:"Read",tool_input:{file_path:$path}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+}
+
+@test "Bash allows ordinary commands that mention secret-like names" {
+	cd "$BATS_TEST_TMPDIR" || return 1
+	mkdir -p empty
+	cd empty || return 1
+	for command in \
+		'git commit -m "document secrets policy"' \
+		'mkdir secrets' \
+		'echo done > notes.key' \
+		'ssh example.com'; do
+		run invoke_hook "$(jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}')"
+		[ "$status" -eq 0 ]
+		[ -z "$output" ]
+	done
+}
+
+@test "Bash denies generic secret names without reader command when file exists or token has slash" {
+	cd "$BATS_TEST_TMPDIR" || return 1
+	mkdir -p work/config
+	cd work || return 1
+	printf '%s\n' x >.env
+	run invoke_hook "$(jq -cn --arg command 'cp .env /tmp/x' '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	run invoke_hook "$(jq -cn --arg command 'python3 -c '\''print(open("config/secrets.json").read())'\''' '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+}
+
+@test "Grep and Glob deny split path and relative name for protected credential files" {
+	root="$BATS_TEST_TMPDIR/split"
+	mkdir -p "$root/.pi/agent"
+	run invoke_hook "$(jq -cn --arg path "$root/.pi/agent" '{tool_name:"Grep",tool_input:{path:$path,glob:"auth.json",pattern:"x"}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	run invoke_hook "$(jq -cn --arg path "$root/.pi/agent" '{tool_name:"Glob",tool_input:{path:$path,pattern:"auth.json"}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }

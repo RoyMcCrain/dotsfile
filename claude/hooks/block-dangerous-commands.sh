@@ -1,14 +1,18 @@
 #!/bin/bash
 # 危険なコマンドをブロック
 
+shopt -s nocasematch
+
 input=$(cat)
 tool_name=$(printf '%s' "$input" | jq -r '.tool_name // "Bash"')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
-hook_cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
 file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // ""')
 search_path=$(printf '%s' "$input" | jq -r '.tool_input.path // ""')
 search_pattern=$(printf '%s' "$input" | jq -r '.tool_input.pattern // ""')
 search_glob=$(printf '%s' "$input" | jq -r '.tool_input.glob // ""')
+hook_cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
+# 相対パスは Claude 側の cwd を基準に解決する
+if [[ -n "$hook_cwd" && -d "$hook_cwd" ]]; then cd -- "$hook_cwd" || exit 0; fi
 block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"mainへのpushはClaude内では実行禁止です。手動で実行してください。"}}'
 
 # jj git push: 引数なし or -b main を拒否
@@ -24,115 +28,131 @@ if printf '%s' "$command" | rg -q 'git push\s+\S+\s+main|git push\s*(;|&&|\||$)'
 fi
 
 secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
-# A sample exemption applies only to the final path component. Env-like parents and
-# private-key suffixes remain protected.
-resolve_existing_path() {
-	local path="$1" expanded resolved
-	expanded="$path"
-	# shellcheck disable=SC2016,SC2088 # 展開前の literal な home 表記を判定する
-	case "$expanded" in
-	'~') expanded="$HOME" ;;
-	'~/'*) expanded="$HOME/${expanded:2}" ;;
-	'$HOME') expanded="$HOME" ;;
-	'$HOME/'*) expanded="$HOME/${expanded:6}" ;;
-	'${HOME}') expanded="$HOME" ;;
-	'${HOME}/'*) expanded="$HOME/${expanded:8}" ;;
-	esac
-	if [[ "$expanded" != /* ]]; then
-		if [[ -n "$hook_cwd" ]]; then
-			expanded="$hook_cwd/$expanded"
-		else
-			expanded="./$expanded"
-		fi
-	fi
-	if [[ -e "$expanded" || -L "$expanded" ]] && command -v realpath >/dev/null 2>&1; then
-		resolved=$(realpath "$expanded" 2>/dev/null) || resolved=""
-		if [[ -n "$resolved" ]]; then
-			printf '%s' "$resolved"
-			return 0
-		fi
-	fi
-	printf '%s' "$path"
+
+# POSIX ERE。[[ =~ ]] で使う。大文字小文字は nocasematch で区別しない
+FIXED_SECRET_RE='(^|/)\.pi/agent/auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)etc/samba/creds-nas'
+GENERIC_SECRET_RE='(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)|\.(pem|key|p12|pfx)(/|$|[*?])'
+ENV_PARENT_RE='(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)'
+READER_RE='(^|[^A-Za-z0-9_./-])(cat|head|tail|less|more|grep|rg|sed|awk|jq|diff|od|xxd|strings|base64|bat|nl|tac)([^A-Za-z0-9_]|$)'
+
+deny_secret() {
+	echo "$secret_block_msg"
+	exit 0
 }
 
+# home 表記を展開し、結果を REPLY に入れる
+expand_home() {
+	REPLY="$1"
+	# shellcheck disable=SC2016,SC2088 # 展開前の literal な home 表記を判定する
+	case "$1" in
+	'~') REPLY="$HOME" ;;
+	'~/'*) REPLY="$HOME/${1:2}" ;;
+	'$HOME') REPLY="$HOME" ;;
+	'$HOME/'*) REPLY="$HOME/${1:6}" ;;
+	'${HOME}') REPLY="$HOME" ;;
+	'${HOME}/'*) REPLY="$HOME/${1:8}" ;;
+	esac
+}
+
+# 「.」と「..」を解決して REPLY に入れる
 normalize_path_components() {
-	local input="$1" part
-	local -a parts=() normalized_parts=()
-	IFS='/' read -r -a parts <<<"$input"
+	local part
+	local -a parts=() normalized=()
+	IFS='/' read -r -a parts <<<"$1"
 	for part in "${parts[@]}"; do
 		case "$part" in
 		"" | .) ;;
 		..)
-			if ((${#normalized_parts[@]})); then unset 'normalized_parts[${#normalized_parts[@]}-1]'; fi
+			if ((${#normalized[@]})); then unset 'normalized[${#normalized[@]}-1]'; fi
 			;;
-		*) normalized_parts+=("$part") ;;
+		*) normalized+=("$part") ;;
 		esac
 	done
-	if ((${#normalized_parts[@]})); then printf '/%s' "${normalized_parts[@]}"; fi
+	REPLY=""
+	for part in "${normalized[@]}"; do REPLY+="/$part"; done
 }
 
-inspect_secret_path() {
-	local path="$1" lower basename parents
-	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
-	lower="${lower//\\/}"
-	lower=$(normalize_path_components "$lower")
-	basename="${lower##*/}"
-	parents=""
-	if [[ "$lower" == */* ]]; then parents="${lower%/*}"; fi
-	if printf '%s' "$lower" | rg -q '(^|/)\.pi/agent/auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)etc/samba/creds-nas'; then
-		return 0
-	fi
+# 文字列だけで判定する。$1 は正規化済みパス
+is_fixed_secret_path() {
+	[[ "$1" =~ $FIXED_SECRET_RE ]]
+}
+
+is_generic_secret_path() {
+	local path="$1" basename parents=""
+	basename="${path##*/}"
+	if [[ "$path" == */* ]]; then parents="${path%/*}"; fi
+	# A sample exemption applies only to the final path component. Env-like parents and
+	# private-key suffixes remain protected.
 	if [[ "$basename" == .env.example || "$basename" == .env.example.* ]]; then
 		if [[ "$basename" == *.pem || "$basename" == *.key || "$basename" == *.p12 || "$basename" == *.pfx ]]; then
 			return 0
 		fi
-		if printf '%s' "$parents" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)'; then return 0; fi
-		return 1
+		[[ "$parents" =~ $ENV_PARENT_RE ]]
+		return
 	fi
-	printf '%s' "$lower" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)|\.(pem|key|p12|pfx)(/|$|[*?])'
+	[[ "$path" =~ $GENERIC_SECRET_RE ]]
 }
 
-protected_secret_path() {
-	local path="$1" resolved_path
-	if [[ -z "$path" ]]; then return 1; fi
-	if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then return 0; fi
-	if inspect_secret_path "$path"; then return 0; fi
-	resolved_path=$(resolve_existing_path "$path")
-	if [[ "$resolved_path" == *$'\n'* || "$resolved_path" == *$'\r'* ]]; then return 0; fi
-	if [[ "$resolved_path" != "$path" ]] && inspect_secret_path "$resolved_path"; then return 0; fi
+# 1 つの形式のパス ($1) を判定する。$2 が all なら汎用名も判定し、fixed なら固定の場所のみ判定する
+check_path_form() {
+	normalize_path_components "${1//\\/}"
+	if is_fixed_secret_path "$REPLY"; then return 0; fi
+	[[ "$2" == all ]] && is_generic_secret_path "$REPLY"
+}
+
+# 存在するパスの realpath を REPLY に入れる。失敗時は空
+resolve_real_path() {
+	REPLY=$(realpath -- "$1" 2>/dev/null) || REPLY=""
+}
+
+# 生のパス ($1) が秘密ファイルか判定する。未解決の形式と realpath の両方を見る
+# $2: all (固定と汎用) / fixed (固定の場所のみ)
+path_is_secret() {
+	local raw="$1" mode="$2" expanded
+	if [[ -z "$raw" ]]; then return 1; fi
+	expand_home "$raw"
+	expanded="$REPLY"
+	if [[ "$expanded" == *$'\n'* || "$expanded" == *$'\r'* ]]; then return 0; fi
+	if check_path_form "$expanded" "$mode"; then return 0; fi
+	if [[ -e "$expanded" || -L "$expanded" ]]; then
+		resolve_real_path "$expanded"
+		if [[ "$REPLY" == *$'\n'* || "$REPLY" == *$'\r'* ]]; then return 0; fi
+		if [[ -n "$REPLY" ]] && check_path_form "$REPLY" "$mode"; then return 0; fi
+	fi
 	return 1
 }
 
+# Bash のトークン ($1) を判定する。汎用名は読み取りコマンド、スラッシュ、存在のいずれかがあるときだけ見る
+bash_token_is_secret() {
+	local token="$1" mode=fixed
+	expand_home "$token"
+	if [[ "$HAS_READER" == 1 || "$REPLY" == */* || -e "$REPLY" || -L "$REPLY" ]]; then mode=all; fi
+	path_is_secret "$token" "$mode"
+}
+
+# Grep/Glob の検索パス ($1) と相対パターン ($2) を判定する
+check_search() {
+	local path="$1" name="$2"
+	if path_is_secret "$path" all || path_is_secret "$name" all; then deny_secret; fi
+	if [[ -n "$path" && -n "$name" && "$name" != /* ]] && path_is_secret "$path/$name" all; then deny_secret; fi
+}
+
+# 静的な文字列照合によるベストエフォートの判定。次は検出できない:
+# ワイルドカードで保護対象名になるパス (*.p?m, **/.e*)、保護対象の親ディレクトリの検索、
+# クォートで連結した名前 (fixture."pem")、cd 後の相対パス、実行時に組み立てるパス
 if [[ "$tool_name" == Read ]]; then
-	if protected_secret_path "$file_path"; then
-		echo "$secret_block_msg"
-		exit 0
-	fi
+	if path_is_secret "$file_path" all; then deny_secret; fi
 elif [[ "$tool_name" == Grep ]]; then
-	for target in "$search_path" "$search_glob"; do
-		if [[ -n "$target" ]] && protected_secret_path "$target"; then
-			echo "$secret_block_msg"
-			exit 0
-		fi
-	done
+	check_search "$search_path" "$search_glob"
 elif [[ "$tool_name" == Glob ]]; then
-	for target in "$search_path" "$search_pattern"; do
-		if [[ -n "$target" ]] && protected_secret_path "$target"; then
-			echo "$secret_block_msg"
-			exit 0
-		fi
-	done
+	check_search "$search_path" "$search_pattern"
 elif [[ "$tool_name" == Bash ]]; then
+	HAS_READER=0
+	if [[ "$command" =~ $READER_RE ]]; then HAS_READER=1; fi
 	while IFS= read -r token; do
 		if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
-		if [[ "$token" == *=* ]] && protected_secret_path "${token#*=}"; then
-			echo "$secret_block_msg"
-			exit 0
-		fi
-		if protected_secret_path "$token"; then
-			echo "$secret_block_msg"
-			exit 0
-		fi
+		if [[ "$token" == *=* ]] && bash_token_is_secret "${token#*=}"; then deny_secret; fi
+		if bash_token_is_secret "$token"; then deny_secret; fi
 	done < <(printf '%s' "$command" | rg -o '[^[:space:]"\x27;&|<>]+' || true)
 fi
 
