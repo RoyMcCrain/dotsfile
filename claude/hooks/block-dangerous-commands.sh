@@ -141,9 +141,66 @@ check_search() {
 	if [[ -n "$path" && -n "$name" && "$name" != /* ]] && path_is_secret "$path/$name" all; then deny_secret; fi
 }
 
+# クォートを考慮して shell token に分割する。完全な shell parser ではないが、
+# 空白を含む quoted filename は 1 つの token として保持する。
+tokenize_command() {
+	local input="$1" ch token="" quote="" token_seen=0 escaped=0 i
+	for ((i = 0; i < ${#input}; i++)); do
+		ch="${input:i:1}"
+		if ((escaped)); then
+			token+="$ch"
+			token_seen=1
+			escaped=0
+			continue
+		fi
+		if [[ "$quote" == single ]]; then
+			if [[ "$ch" == "'" ]]; then
+				quote=""
+			else
+				token+="$ch"
+				token_seen=1
+			fi
+			continue
+		fi
+		if [[ "$ch" == "\\" ]]; then
+			escaped=1
+			continue
+		fi
+		if [[ "$quote" == double ]]; then
+			if [[ "$ch" == '"' ]]; then
+				quote=""
+			else
+				token+="$ch"
+				token_seen=1
+			fi
+			continue
+		fi
+		case "$ch" in
+		"'")
+			quote=single
+			token_seen=1
+			;;
+		'"')
+			quote=double
+			token_seen=1
+			;;
+		[[:space:]] | ';' | '&' | '|' | '<' | '>')
+			if ((token_seen)); then printf '%s\n' "$token"; fi
+			token=""
+			token_seen=0
+			;;
+		*)
+			token+="$ch"
+			token_seen=1
+			;;
+		esac
+	done
+	if ((token_seen)); then printf '%s\n' "$token"; fi
+}
+
 # 静的な文字列照合によるベストエフォートの判定。次は検出できない:
 # ワイルドカードで保護対象名になるパス (*.p?m, **/.e*)、保護対象の親ディレクトリの検索、
-# クォートで連結した名前 (fixture."pem")、cd 後の相対パス、実行時に組み立てるパス
+# cd 後の相対パス、実行時に組み立てるパス
 if [[ "$tool_name" == Read ]]; then
 	if path_is_secret "$file_path" all; then deny_secret; fi
 elif [[ "$tool_name" == Grep ]]; then
@@ -157,7 +214,7 @@ elif [[ "$tool_name" == Bash ]]; then
 		if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
 		if [[ "$token" == *=* ]] && bash_token_is_secret "${token#*=}"; then deny_secret; fi
 		if bash_token_is_secret "$token"; then deny_secret; fi
-	done < <(printf '%s' "$command" | rg -o '[^[:space:]"\x27;&|<>]+' || true)
+	done < <(tokenize_command "$command")
 fi
 
 # 出力なし = 許可
