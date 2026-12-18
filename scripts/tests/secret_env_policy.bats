@@ -83,6 +83,8 @@ invoke_hook() {
 	ln -s "$root/home/.pi/agent/auth.json" "$root/auth-link"
 	run invoke_hook "$(jq -cn --arg command "cat $root/auth-link" '{tool_name:"Bash",tool_input:{command:$command}}')"
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	run invoke_hook "$(jq -cn --arg cwd "$root" '{cwd:$cwd,tool_name:"Bash",tool_input:{command:"cat auth-link"}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }
 
 @test "Grep and Glob deny protected credential paths" {

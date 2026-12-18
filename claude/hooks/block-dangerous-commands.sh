@@ -4,6 +4,7 @@
 input=$(cat)
 tool_name=$(printf '%s' "$input" | jq -r '.tool_name // "Bash"')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
+hook_cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
 file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // ""')
 search_path=$(printf '%s' "$input" | jq -r '.tool_input.path // ""')
 search_pattern=$(printf '%s' "$input" | jq -r '.tool_input.pattern // ""')
@@ -37,7 +38,13 @@ resolve_existing_path() {
 	'${HOME}') expanded="$HOME" ;;
 	'${HOME}/'*) expanded="$HOME/${expanded:8}" ;;
 	esac
-	if [[ "$expanded" != /* ]]; then expanded="./$expanded"; fi
+	if [[ "$expanded" != /* ]]; then
+		if [[ -n "$hook_cwd" ]]; then
+			expanded="$hook_cwd/$expanded"
+		else
+			expanded="./$expanded"
+		fi
+	fi
 	if [[ -e "$expanded" || -L "$expanded" ]] && command -v realpath >/dev/null 2>&1; then
 		resolved=$(realpath "$expanded" 2>/dev/null) || resolved=""
 		if [[ -n "$resolved" ]]; then
