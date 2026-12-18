@@ -160,6 +160,8 @@ WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet �
 
 WSL では `setup.sh` が `~/.local/bin/op` に `scripts/wsl/op` をリンクします。Linux 版 `op` は不要です。`op run --environment <ID> -- <cmd>` だけは Environment の変数名を `WSLENV`（Windows→WSL の `/u`）に載せ、`wsl.exe` 経由で WSL のコマンドを親の環境変数ごと起動します。秘密が1つでも届かなければ、親の同名の値で実行せず失敗します。それ以外は `op.exe` にそのまま渡します。複数アカウントがある場合は `--account` か `OP_ACCOUNT` を指定します。`--env-file` は未対応です。
 
+WSL では `setup.sh` が `~/.local/share/dotsfile/wsl-bin/gh` に `scripts/wsl/gh` をリンクし、fish/zsh/bash が PATH 先頭に置きます。`gh` は `GH_TOKEN` を 1Password Environment から取得し、カーネルの user keyring に `GH_OP_CACHE_TTL` 秒（既定 3600）だけ保持します。ディスクには書きません。`keyctl`（`sudo apt install keyutils`）が無い場合は毎回取得します。`gh auth login` は不要です。キャッシュを手動で破棄するには `keyctl purge -p user dotsfile:gh-token:` を実行します（gh 用の鍵だけを消します）。同じユーザーのプロセスは期限内ならこの鍵を読めます。参照先は `GH_OP_ENVIRONMENT` / `GH_OP_SECRET` / `GH_OP_ACCOUNT` で変更できます。
+
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
 NAS 資格情報は自動同期されません。必要な場合に限り明示実行します。既存 `/etc/samba/creds-nas` に `0600` で保存されます。
