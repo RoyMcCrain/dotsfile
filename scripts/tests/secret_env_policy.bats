@@ -59,7 +59,6 @@ invoke_hook() {
 		'cp ~/.ssh/google_compute_engine /tmp/x' \
 		'python3 -c '\''print(open("/home/alice/.config/gh/hosts.yml").read())'\''' \
 		'sudo cat /etc/samba/creds-nas' \
-		'cat auth.json' \
 		'secret=.env; cat "$secret"' \
 		'cat < .env'; do
 		run invoke_hook "$(jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}')"
@@ -78,6 +77,8 @@ invoke_hook() {
 		run invoke_hook "$payload"
 		[[ "$output" == *'"permissionDecision":"deny"'* ]]
 	done
+	run invoke_hook '{"tool_name":"Grep","tool_input":{"path":"pi","pattern":"auth.json"}}'
+	[ -z "$output" ]
 	run invoke_hook '{"tool_name":"Glob","tool_input":{"pattern":"**/*.md"}}'
 	[ -z "$output" ]
 }

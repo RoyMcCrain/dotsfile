@@ -32,7 +32,7 @@ protected_secret_path() {
 	basename="${lower##*/}"
 	parents=""
 	if [[ "$lower" == */* ]]; then parents="${lower%/*}"; fi
-	if printf '%s' "$lower" | rg -q '(^|/)auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)creds-nas'; then
+	if printf '%s' "$lower" | rg -q '(^|/)\.pi/agent/auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)etc/samba/creds-nas'; then
 		return 0
 	fi
 	if [[ "$basename" == .env.example || "$basename" == .env.example.* ]]; then
@@ -50,8 +50,15 @@ if [[ "$tool_name" == Read ]]; then
 		echo "$secret_block_msg"
 		exit 0
 	fi
-elif [[ "$tool_name" == Grep || "$tool_name" == Glob ]]; then
-	for target in "$search_path" "$search_pattern" "$search_glob"; do
+elif [[ "$tool_name" == Grep ]]; then
+	for target in "$search_path" "$search_glob"; do
+		if [[ -n "$target" ]] && protected_secret_path "$target"; then
+			echo "$secret_block_msg"
+			exit 0
+		fi
+	done
+elif [[ "$tool_name" == Glob ]]; then
+	for target in "$search_path" "$search_pattern"; do
 		if [[ -n "$target" ]] && protected_secret_path "$target"; then
 			echo "$secret_block_msg"
 			exit 0
