@@ -28,6 +28,7 @@ secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissio
 resolve_existing_path() {
 	local path="$1" expanded resolved
 	expanded="$path"
+	# shellcheck disable=SC2016,SC2088 # 展開前の literal な home 表記を判定する
 	case "$expanded" in
 	'~') expanded="$HOME" ;;
 	'~/'*) expanded="$HOME/${expanded:2}" ;;
