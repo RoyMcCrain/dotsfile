@@ -198,6 +198,42 @@ tokenize_command() {
 	if ((token_seen)); then printf '%s\n' "$token"; fi
 }
 
+# token 内に残った引用符付き文字列を取り出す。python/node などのコード内にある
+# 相対パス (".env" など) を shell token とは別に検査するため。
+quoted_segments() {
+	local input="$1" ch quote="" segment="" active=0 escaped=0 i
+	for ((i = 0; i < ${#input}; i++)); do
+		ch="${input:i:1}"
+		if ((escaped)); then
+			if ((active)); then segment+="$ch"; fi
+			escaped=0
+			continue
+		fi
+		if ((active)); then
+			if [[ "$ch" == "$quote" ]]; then
+				printf '%s\n' "$segment"
+				segment=""
+				active=0
+			elif [[ "$ch" == "\\" ]]; then
+				escaped=1
+			else
+				segment+="$ch"
+			fi
+			continue
+		fi
+		case "$ch" in
+		"'")
+			quote="$ch"
+			active=1
+			;;
+		'"')
+			quote="$ch"
+			active=1
+			;;
+		esac
+	done
+}
+
 # 静的な文字列照合によるベストエフォートの判定。次は検出できない:
 # ワイルドカードで保護対象名になるパス (*.p?m, **/.e*)、保護対象の親ディレクトリの検索、
 # cd 後の相対パス、実行時に組み立てるパス
@@ -214,6 +250,9 @@ elif [[ "$tool_name" == Bash ]]; then
 		if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
 		if [[ "$token" == *=* ]] && bash_token_is_secret "${token#*=}"; then deny_secret; fi
 		if bash_token_is_secret "$token"; then deny_secret; fi
+		while IFS= read -r embedded; do
+			if bash_token_is_secret "$embedded"; then deny_secret; fi
+		done < <(quoted_segments "$token")
 	done < <(tokenize_command "$command")
 fi
 
