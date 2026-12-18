@@ -197,8 +197,10 @@ BEGIN {
 	for (i = 1; i <= length(input); i++) {
 		ch = substr(input, i, 1)
 		if (escaped) {
-			token = token ch
-			token_seen = 1
+			if (ch != "\n") {
+				token = token ch
+				token_seen = 1
+			}
 			escaped = 0
 			continue
 		}

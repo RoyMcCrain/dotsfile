@@ -159,6 +159,8 @@ invoke_hook() {
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 	run invoke_hook "$(jq -cn --arg command 'python3 -c '\''print(open(".env").read())'\''' '{tool_name:"Bash",tool_input:{command:$command}}')"
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	run invoke_hook "$(jq -cn --arg command $'cat .e\\\nnv' '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 	printf '%s\n' x >'.env production'
 	run invoke_hook "$(jq -cn --arg command 'cp ".env production" /tmp/x' '{tool_name:"Bash",tool_input:{command:$command}}')"
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
