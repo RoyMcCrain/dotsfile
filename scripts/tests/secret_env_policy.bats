@@ -75,6 +75,14 @@ invoke_hook() {
 	ln -s "$root/home/.pi/agent/subdir" "$root/link"
 	run invoke_hook "$(jq -cn --arg command "cat $root/link/../auth.json" '{tool_name:"Bash",tool_input:{command:$command}}')"
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+
+	printf '%s\n' public >"$root/public.txt"
+	ln -s "$root/public.txt" "$root/.env"
+	run invoke_hook "$(jq -cn --arg command "cat $root/.env" '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	ln -s "$root/home/.pi/agent/auth.json" "$root/auth-link"
+	run invoke_hook "$(jq -cn --arg command "cat $root/auth-link" '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }
 
 @test "Grep and Glob deny protected credential paths" {

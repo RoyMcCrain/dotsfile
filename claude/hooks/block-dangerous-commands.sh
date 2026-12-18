@@ -64,12 +64,9 @@ normalize_path_components() {
 	if ((${#normalized_parts[@]})); then printf '/%s' "${normalized_parts[@]}"; fi
 }
 
-protected_secret_path() {
-	local path="$1" lower basename parents resolved_path
-	if [[ -z "$path" ]]; then return 1; fi
-	resolved_path=$(resolve_existing_path "$path")
-	if [[ "$resolved_path" == *$'\n'* || "$resolved_path" == *$'\r'* ]]; then return 0; fi
-	lower=$(printf '%s' "$resolved_path" | tr '[:upper:]' '[:lower:]')
+inspect_secret_path() {
+	local path="$1" lower basename parents
+	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
 	lower="${lower//\\/}"
 	lower=$(normalize_path_components "$lower")
 	basename="${lower##*/}"
@@ -86,6 +83,17 @@ protected_secret_path() {
 		return 1
 	fi
 	printf '%s' "$lower" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)|\.(pem|key|p12|pfx)(/|$|[*?])'
+}
+
+protected_secret_path() {
+	local path="$1" resolved_path
+	if [[ -z "$path" ]]; then return 1; fi
+	if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then return 0; fi
+	if inspect_secret_path "$path"; then return 0; fi
+	resolved_path=$(resolve_existing_path "$path")
+	if [[ "$resolved_path" == *$'\n'* || "$resolved_path" == *$'\r'* ]]; then return 0; fi
+	if [[ "$resolved_path" != "$path" ]] && inspect_secret_path "$resolved_path"; then return 0; fi
+	return 1
 }
 
 if [[ "$tool_name" == Read ]]; then
