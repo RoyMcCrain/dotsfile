@@ -43,6 +43,7 @@ normalize_path_components() {
 
 protected_secret_path() {
 	local path="$1" lower basename parents
+	if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then return 0; fi
 	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
 	lower="${lower//\\/}"
 	lower=$(normalize_path_components "$lower")

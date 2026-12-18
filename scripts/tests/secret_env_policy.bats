@@ -72,6 +72,7 @@ invoke_hook() {
 	for payload in \
 		'{"tool_name":"Read","tool_input":{"file_path":"~/.pi/agent/auth.json"}}' \
 		'{"tool_name":"Read","tool_input":{"file_path":"/home/alice/.ssh/google_compute_engine"}}' \
+		'{"tool_name":"Read","tool_input":{"file_path":"/tmp/x\n/../.env"}}' \
 		'{"tool_name":"Grep","tool_input":{"path":"~/.ssh","pattern":"x"}}' \
 		'{"tool_name":"Grep","tool_input":{"glob":"**/.env","pattern":"x"}}' \
 		'{"tool_name":"Glob","tool_input":{"pattern":"**/.env"}}' \
