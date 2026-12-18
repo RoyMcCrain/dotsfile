@@ -129,6 +129,8 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 		break
 	done
 	link_managed "$BASE_DIR/scripts/wsl/op" "$HOME/.local/bin/op"
+	# ~/.local/bin は fish で devbox より後ろになるため、gh 専用ディレクトリを PATH 先頭に置く
+	link_managed "$BASE_DIR/scripts/wsl/gh" "$HOME/.local/share/dotsfile/wsl-bin/gh"
 fi
 
 for item in settings.json statusline.sh; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done
