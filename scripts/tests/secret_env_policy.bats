@@ -56,6 +56,8 @@ invoke_hook() {
 	for command in \
 		'python3 -c '\''print(open("/home/alice/.pi/agent/auth.json").read())'\''' \
 		'cp ~/.pi/agent/auth.json /tmp/x' \
+		'cat ~/.pi/agent/./auth.json' \
+		'cat ~/.pi/agent/../agent/auth.json' \
 		'cp ~/.ssh/google_compute_engine /tmp/x' \
 		'python3 -c '\''print(open("/home/alice/.config/gh/hosts.yml").read())'\''' \
 		'sudo cat /etc/samba/creds-nas' \

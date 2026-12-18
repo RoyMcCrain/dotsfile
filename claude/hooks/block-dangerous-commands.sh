@@ -25,10 +25,27 @@ fi
 secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
 # A sample exemption applies only to the final path component. Env-like parents and
 # private-key suffixes remain protected.
+normalize_path_components() {
+	local input="$1" part
+	local -a parts=() normalized_parts=()
+	IFS='/' read -r -a parts <<<"$input"
+	for part in "${parts[@]}"; do
+		case "$part" in
+		"" | .) ;;
+		..)
+			if ((${#normalized_parts[@]})); then unset 'normalized_parts[${#normalized_parts[@]}-1]'; fi
+			;;
+		*) normalized_parts+=("$part") ;;
+		esac
+	done
+	if ((${#normalized_parts[@]})); then printf '/%s' "${normalized_parts[@]}"; fi
+}
+
 protected_secret_path() {
 	local path="$1" lower basename parents
 	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
 	lower="${lower//\\/}"
+	lower=$(normalize_path_components "$lower")
 	basename="${lower##*/}"
 	parents=""
 	if [[ "$lower" == */* ]]; then parents="${lower%/*}"; fi
