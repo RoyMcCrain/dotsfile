@@ -141,97 +141,106 @@ check_search() {
 	if [[ -n "$path" && -n "$name" && "$name" != /* ]] && path_is_secret "$path/$name" all; then deny_secret; fi
 }
 
-# クォートを考慮して shell token に分割する。完全な shell parser ではないが、
-# 空白を含む quoted filename は 1 つの token として保持する。
-tokenize_command() {
-	local input="$1" ch token="" quote="" token_seen=0 escaped=0 i
-	for ((i = 0; i < ${#input}; i++)); do
-		ch="${input:i:1}"
-		if ((escaped)); then
-			token+="$ch"
-			token_seen=1
-			escaped=0
+# クォートを考慮して shell token に分割し、token 内の引用符付き文字列も取り出す。
+# 完全な shell parser ではないが、awk で処理して長いコマンドでも timeout しないようにする。
+# 出力は T/E の種別1文字 + 値 + US(0x1f)。US を含むコマンドは誤判定を避けるため拒否する。
+scan_separator=$'\037'
+scan_command() {
+	printf '%s' "$command" | awk '
+function emit_token(    j, ch2, embedded_quote, segment, active, embedded_escaped) {
+	printf "T%s%s", token, sep
+	embedded_quote = ""
+	segment = ""
+	active = 0
+	embedded_escaped = 0
+	for (j = 1; j <= length(token); j++) {
+		ch2 = substr(token, j, 1)
+		if (embedded_escaped) {
+			if (active) segment = segment ch2
+			embedded_escaped = 0
 			continue
-		fi
-		if [[ "$quote" == single ]]; then
-			if [[ "$ch" == "'" ]]; then
-				quote=""
-			else
-				token+="$ch"
-				token_seen=1
-			fi
+		}
+		if (active) {
+			if (ch2 == embedded_quote) {
+				printf "E%s%s", segment, sep
+				segment = ""
+				active = 0
+			} else if (ch2 == "\\") {
+				embedded_escaped = 1
+			} else {
+				segment = segment ch2
+			}
 			continue
-		fi
-		if [[ "$ch" == "\\" ]]; then
-			escaped=1
-			continue
-		fi
-		if [[ "$quote" == double ]]; then
-			if [[ "$ch" == '"' ]]; then
-				quote=""
-			else
-				token+="$ch"
-				token_seen=1
-			fi
-			continue
-		fi
-		case "$ch" in
-		"'")
-			quote=single
-			token_seen=1
-			;;
-		'"')
-			quote=double
-			token_seen=1
-			;;
-		[[:space:]] | ';' | '&' | '|' | '<' | '>')
-			if ((token_seen)); then printf '%s\n' "$token"; fi
-			token=""
-			token_seen=0
-			;;
-		*)
-			token+="$ch"
-			token_seen=1
-			;;
-		esac
-	done
-	if ((token_seen)); then printf '%s\n' "$token"; fi
+		}
+		if (ch2 == sq || ch2 == dq) {
+			embedded_quote = ch2
+			active = 1
+		}
+	}
+	token = ""
+	token_seen = 0
 }
-
-# token 内に残った引用符付き文字列を取り出す。python/node などのコード内にある
-# 相対パス (".env" など) を shell token とは別に検査するため。
-quoted_segments() {
-	local input="$1" ch quote="" segment="" active=0 escaped=0 i
-	for ((i = 0; i < ${#input}; i++)); do
-		ch="${input:i:1}"
-		if ((escaped)); then
-			if ((active)); then segment+="$ch"; fi
-			escaped=0
+BEGIN {
+	RS = sprintf("%c", 31)
+	sep = sprintf("%c", 31)
+	sq = sprintf("%c", 39)
+	dq = sprintf("%c", 34)
+}
+{
+	input = $0
+	token = ""
+	quote = ""
+	token_seen = 0
+	escaped = 0
+	for (i = 1; i <= length(input); i++) {
+		ch = substr(input, i, 1)
+		if (escaped) {
+			token = token ch
+			token_seen = 1
+			escaped = 0
 			continue
-		fi
-		if ((active)); then
-			if [[ "$ch" == "$quote" ]]; then
-				printf '%s\n' "$segment"
-				segment=""
-				active=0
-			elif [[ "$ch" == "\\" ]]; then
-				escaped=1
-			else
-				segment+="$ch"
-			fi
+		}
+		if (quote == "single") {
+			if (ch == sq) {
+				quote = ""
+			} else {
+				token = token ch
+				token_seen = 1
+			}
 			continue
-		fi
-		case "$ch" in
-		"'")
-			quote="$ch"
-			active=1
-			;;
-		'"')
-			quote="$ch"
-			active=1
-			;;
-		esac
-	done
+		}
+		if (ch == "\\") {
+			escaped = 1
+			continue
+		}
+		if (quote == "double") {
+			if (ch == dq) {
+				quote = ""
+			} else {
+				token = token ch
+				token_seen = 1
+			}
+			continue
+		}
+		if (ch == sq) {
+			quote = "single"
+			token_seen = 1
+			continue
+		}
+		if (ch == dq) {
+			quote = "double"
+			token_seen = 1
+			continue
+		}
+		if (ch ~ "[[:space:];&|<>]") {
+			if (token_seen) emit_token()
+			continue
+		}
+		token = token ch
+		token_seen = 1
+	}
+	if (token_seen) emit_token()
+}'
 }
 
 # 静的な文字列照合によるベストエフォートの判定。次は検出できない:
@@ -246,14 +255,19 @@ elif [[ "$tool_name" == Glob ]]; then
 elif [[ "$tool_name" == Bash ]]; then
 	HAS_READER=0
 	if [[ "$command" =~ $READER_RE ]]; then HAS_READER=1; fi
-	while IFS= read -r token; do
-		if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
-		if [[ "$token" == *=* ]] && bash_token_is_secret "${token#*=}"; then deny_secret; fi
-		if bash_token_is_secret "$token"; then deny_secret; fi
-		while IFS= read -r embedded; do
-			if bash_token_is_secret "$embedded"; then deny_secret; fi
-		done < <(quoted_segments "$token")
-	done < <(tokenize_command "$command")
+	if [[ "$command" == *"$scan_separator"* ]]; then deny_secret; fi
+	while IFS= read -r -d "$scan_separator" item; do
+		kind="${item:0:1}"
+		value="${item:1}"
+		if [[ "$kind" == T ]]; then
+			token="$value"
+			if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
+			if [[ "$token" == *=* ]] && bash_token_is_secret "${token#*=}"; then deny_secret; fi
+			if bash_token_is_secret "$token"; then deny_secret; fi
+		elif [[ "$kind" == E ]]; then
+			if bash_token_is_secret "$value"; then deny_secret; fi
+		fi
+	done < <(scan_command)
 fi
 
 # 出力なし = 許可
