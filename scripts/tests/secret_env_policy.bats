@@ -119,7 +119,7 @@ invoke_hook() {
     (.permissions.deny | index("Read(**/.env.*.local)")) == null and
     ((read_rules - .permissions.deny) | length) == 0 and
     ([.permissions.deny[] | select(startswith("Grep(") or startswith("Glob("))] | length) == 0 and
-    ([.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep|Glob") | .hooks[] | select(.command | startswith("\"$HOME\"/.claude/hooks/block-dangerous-commands.sh"))] | length) == 1
+    ([.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep|Glob") | .hooks[] | select((.command | startswith("\"$HOME\"/.claude/hooks/block-dangerous-commands.sh")) and (.onFailure == "block"))] | length) == 1
   ' "$SETTINGS"
 	[ "$status" -eq 0 ]
 }
