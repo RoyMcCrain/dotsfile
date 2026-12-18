@@ -68,6 +68,15 @@ invoke_hook() {
 	done
 }
 
+@test "Bash resolves symlinked credential paths" {
+	root="$BATS_TEST_TMPDIR/symlink-policy"
+	mkdir -p "$root/home/.pi/agent/subdir"
+	printf '%s\n' secret >"$root/home/.pi/agent/auth.json"
+	ln -s "$root/home/.pi/agent/subdir" "$root/link"
+	run invoke_hook "$(jq -cn --arg command "cat $root/link/../auth.json" '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[[ "$output" == *'"permissionDecision":"deny"'* ]]
+}
+
 @test "Grep and Glob deny protected credential paths" {
 	for payload in \
 		'{"tool_name":"Read","tool_input":{"file_path":"~/.pi/agent/auth.json"}}' \

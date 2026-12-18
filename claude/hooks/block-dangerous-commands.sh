@@ -25,6 +25,28 @@ fi
 secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
 # A sample exemption applies only to the final path component. Env-like parents and
 # private-key suffixes remain protected.
+resolve_existing_path() {
+	local path="$1" expanded resolved
+	expanded="$path"
+	case "$expanded" in
+	'~') expanded="$HOME" ;;
+	'~/'*) expanded="$HOME/${expanded:2}" ;;
+	'$HOME') expanded="$HOME" ;;
+	'$HOME/'*) expanded="$HOME/${expanded:6}" ;;
+	'${HOME}') expanded="$HOME" ;;
+	'${HOME}/'*) expanded="$HOME/${expanded:8}" ;;
+	esac
+	if [[ "$expanded" != /* ]]; then expanded="./$expanded"; fi
+	if [[ -e "$expanded" || -L "$expanded" ]] && command -v realpath >/dev/null 2>&1; then
+		resolved=$(realpath "$expanded" 2>/dev/null) || resolved=""
+		if [[ -n "$resolved" ]]; then
+			printf '%s' "$resolved"
+			return 0
+		fi
+	fi
+	printf '%s' "$path"
+}
+
 normalize_path_components() {
 	local input="$1" part
 	local -a parts=() normalized_parts=()
@@ -44,7 +66,7 @@ normalize_path_components() {
 protected_secret_path() {
 	local path="$1" lower basename parents
 	if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then return 0; fi
-	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
+	lower=$(resolve_existing_path "$path" | tr '[:upper:]' '[:lower:]')
 	lower="${lower//\\/}"
 	lower=$(normalize_path_components "$lower")
 	basename="${lower##*/}"
