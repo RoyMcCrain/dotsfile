@@ -65,9 +65,11 @@ normalize_path_components() {
 }
 
 protected_secret_path() {
-	local path="$1" lower basename parents
-	if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then return 0; fi
-	lower=$(resolve_existing_path "$path" | tr '[:upper:]' '[:lower:]')
+	local path="$1" lower basename parents resolved_path
+	if [[ -z "$path" ]]; then return 1; fi
+	resolved_path=$(resolve_existing_path "$path")
+	if [[ "$resolved_path" == *$'\n'* || "$resolved_path" == *$'\r'* ]]; then return 0; fi
+	lower=$(printf '%s' "$resolved_path" | tr '[:upper:]' '[:lower:]')
 	lower="${lower//\\/}"
 	lower=$(normalize_path_components "$lower")
 	basename="${lower##*/}"
