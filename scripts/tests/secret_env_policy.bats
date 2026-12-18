@@ -164,6 +164,13 @@ invoke_hook() {
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }
 
+@test "Bash allows multiline arguments without secret paths" {
+	run invoke_hook "$(jq -cn --arg command $'git commit -m "first\nsecond"' '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[ -z "$output" ]
+	run invoke_hook "$(jq -cn --arg command $'python3 -c \'print(1)\nprint(2)\'' '{tool_name:"Bash",tool_input:{command:$command}}')"
+	[ -z "$output" ]
+}
+
 @test "Bash denies commands when hook cwd cannot be entered" {
 	root="$BATS_TEST_TMPDIR/inaccessible-cwd"
 	mkdir -p "$root"

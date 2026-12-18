@@ -60,9 +60,13 @@ expand_home() {
 
 # 「.」と「..」を解決して REPLY に入れる
 normalize_path_components() {
-	local part
+	local part rest="$1"
 	local -a parts=() normalized=()
-	IFS='/' read -r -a parts <<<"$1"
+	while [[ "$rest" == */* ]]; do
+		parts+=("${rest%%/*}")
+		rest="${rest#*/}"
+	done
+	parts+=("$rest")
 	for part in "${parts[@]}"; do
 		case "$part" in
 		"" | .) ;;
@@ -116,11 +120,9 @@ path_is_secret() {
 	if [[ -z "$raw" ]]; then return 1; fi
 	expand_home "$raw"
 	expanded="$REPLY"
-	if [[ "$expanded" == *$'\n'* || "$expanded" == *$'\r'* ]]; then return 0; fi
 	if check_path_form "$expanded" "$mode"; then return 0; fi
 	if [[ -e "$expanded" || -L "$expanded" ]]; then
 		resolve_real_path "$expanded"
-		if [[ "$REPLY" == *$'\n'* || "$REPLY" == *$'\r'* ]]; then return 0; fi
 		if [[ -n "$REPLY" ]] && check_path_form "$REPLY" "$mode"; then return 0; fi
 	fi
 	return 1
