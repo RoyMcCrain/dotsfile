@@ -52,6 +52,36 @@ invoke_hook() {
 	[[ "$output" == *'"permissionDecision":"deny"'* ]]
 }
 
+@test "Bash denies protected credential paths without reader commands" {
+	for command in \
+		'python3 -c '\''print(open("/home/alice/.pi/agent/auth.json").read())'\''' \
+		'cp ~/.pi/agent/auth.json /tmp/x' \
+		'cp ~/.ssh/google_compute_engine /tmp/x' \
+		'python3 -c '\''print(open("/home/alice/.config/gh/hosts.yml").read())'\''' \
+		'sudo cat /etc/samba/creds-nas' \
+		'cat auth.json' \
+		'secret=.env; cat "$secret"' \
+		'cat < .env'; do
+		run invoke_hook "$(jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}')"
+		[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	done
+}
+
+@test "Grep and Glob deny protected credential paths" {
+	for payload in \
+		'{"tool_name":"Read","tool_input":{"file_path":"~/.pi/agent/auth.json"}}' \
+		'{"tool_name":"Read","tool_input":{"file_path":"/home/alice/.ssh/google_compute_engine"}}' \
+		'{"tool_name":"Grep","tool_input":{"path":"~/.ssh","pattern":"x"}}' \
+		'{"tool_name":"Grep","tool_input":{"glob":"**/.env","pattern":"x"}}' \
+		'{"tool_name":"Glob","tool_input":{"pattern":"**/.env"}}' \
+		'{"tool_name":"Glob","tool_input":{"pattern":"**/*.pem"}}'; do
+		run invoke_hook "$payload"
+		[[ "$output" == *'"permissionDecision":"deny"'* ]]
+	done
+	run invoke_hook '{"tool_name":"Glob","tool_input":{"pattern":"**/*.md"}}'
+	[ -z "$output" ]
+}
+
 @test "main push guard remains active" {
 	for command in 'git push origin main' 'git push' 'jj git push -b main'; do
 		run invoke_hook "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"$command\"}}"
@@ -59,11 +89,15 @@ invoke_hook() {
 	done
 }
 
-@test "settings replaces broad local-env deny with Read hook check" {
+@test "settings denies protected paths for file search tools and registers their hook" {
 	run jq -e '
+    def protected_rules($tool):
+      [$tool + "(~/.config/gh/**)", $tool + "(~/.pi/agent/auth.json)", $tool + "(~/.ssh/**)", $tool + "(/etc/samba/creds-nas)", $tool + "(**/.env)", $tool + "(**/.env.local)", $tool + "(**/.envrc.local)"];
     (.permissions.deny | index("Read(**/.env.*.local)")) == null and
-    ([.permissions.deny[] | select(. == "Read(**/.env)" or . == "Read(**/.env.local)" or . == "Read(**/.envrc.local)" or . == "Read(~/.config/gh/**)")] | length) == 4 and
-    ([.hooks.PreToolUse[] | select(.matcher == "Bash|Read") | .hooks[] | select(.command | startswith("\"$HOME\"/.claude/hooks/block-dangerous-commands.sh"))] | length) == 1
+    ((protected_rules("Read") - .permissions.deny) | length) == 0 and
+    ((protected_rules("Grep") - .permissions.deny) | length) == 0 and
+    ((protected_rules("Glob") - .permissions.deny) | length) == 0 and
+    ([.hooks.PreToolUse[] | select(.matcher == "Bash|Read|Grep|Glob") | .hooks[] | select(.command | startswith("\"$HOME\"/.claude/hooks/block-dangerous-commands.sh"))] | length) == 1
   ' "$SETTINGS"
 	[ "$status" -eq 0 ]
 }

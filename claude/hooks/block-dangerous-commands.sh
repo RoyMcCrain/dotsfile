@@ -5,6 +5,9 @@ input=$(cat)
 tool_name=$(printf '%s' "$input" | jq -r '.tool_name // "Bash"')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 file_path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // ""')
+search_path=$(printf '%s' "$input" | jq -r '.tool_input.path // ""')
+search_pattern=$(printf '%s' "$input" | jq -r '.tool_input.pattern // ""')
+search_glob=$(printf '%s' "$input" | jq -r '.tool_input.glob // ""')
 block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"mainへのpushはClaude内では実行禁止です。手動で実行してください。"}}'
 
 # jj git push: 引数なし or -b main を拒否
@@ -19,15 +22,19 @@ if printf '%s' "$command" | rg -q 'git push\s+\S+\s+main|git push\s*(;|&&|\||$)'
 	exit 0
 fi
 
-env_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密envファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
+secret_block_msg='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"秘密ファイルの読み取りは禁止です。値は1Password等で管理されています。"}}'
 # A sample exemption applies only to the final path component. Env-like parents and
 # private-key suffixes remain protected.
-secret_env_path() {
+protected_secret_path() {
 	local path="$1" lower basename parents
 	lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
+	lower="${lower//\\/}"
 	basename="${lower##*/}"
 	parents=""
 	if [[ "$lower" == */* ]]; then parents="${lower%/*}"; fi
+	if printf '%s' "$lower" | rg -q '(^|/)auth\.json|(^|/)\.ssh(/|$)|(^|/)\.config/gh(/|$)|(^|/)creds-nas'; then
+		return 0
+	fi
 	if [[ "$basename" == .env.example || "$basename" == .env.example.* ]]; then
 		if [[ "$basename" == *.pem || "$basename" == *.key || "$basename" == *.p12 || "$basename" == *.pfx ]]; then
 			return 0
@@ -35,25 +42,33 @@ secret_env_path() {
 		if printf '%s' "$parents" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)'; then return 0; fi
 		return 1
 	fi
-	printf '%s' "$lower" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)|\.(pem|key|p12|pfx)(/|$)'
+	printf '%s' "$lower" | rg -q '(^|/)(\.env[^/]*|\.envrc|credentials[^/]*|secrets[^/]*)(/|$)|\.(pem|key|p12|pfx)(/|$|[*?])'
 }
 
 if [[ "$tool_name" == Read ]]; then
-	if secret_env_path "$file_path"; then
-		echo "$env_block_msg"
+	if protected_secret_path "$file_path"; then
+		echo "$secret_block_msg"
 		exit 0
 	fi
+elif [[ "$tool_name" == Grep || "$tool_name" == Glob ]]; then
+	for target in "$search_path" "$search_pattern" "$search_glob"; do
+		if [[ -n "$target" ]] && protected_secret_path "$target"; then
+			echo "$secret_block_msg"
+			exit 0
+		fi
+	done
 elif [[ "$tool_name" == Bash ]]; then
-	readers='(^|[^A-Za-z0-9_./-])(cat|head|tail|less|more|grep|rg|sed|awk|jq|diff|od|xxd|strings|base64|bat|nl|tac)([^A-Za-z0-9_]|$)'
-	if printf '%s' "$command" | rg -q "$readers"; then
-		while IFS= read -r token; do
-			if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
-			if secret_env_path "$token"; then
-				echo "$env_block_msg"
-				exit 0
-			fi
-		done < <(printf '%s' "$command" | rg -o '[^[:space:]"\x27;&|<>]+' || true)
-	fi
+	while IFS= read -r token; do
+		if [[ "$token" == --*=* ]]; then token="${token#*=}"; fi
+		if [[ "$token" == *=* ]] && protected_secret_path "${token#*=}"; then
+			echo "$secret_block_msg"
+			exit 0
+		fi
+		if protected_secret_path "$token"; then
+			echo "$secret_block_msg"
+			exit 0
+		fi
+	done < <(printf '%s' "$command" | rg -o '[^[:space:]"\x27;&|<>]+' || true)
 fi
 
 # 出力なし = 許可
