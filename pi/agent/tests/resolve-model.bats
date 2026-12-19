@@ -907,9 +907,9 @@ EOF
 				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-5-5:high\t600\t600')" ]
 				;;
 			2)
-				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-opus-5-5:max" ]
+				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-fable-latest:max" ]
 				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:max\t600\t900')" ]
-				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-opus-5-5:max\t600\t900')" ]
+				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-fable-latest:max\t600\t900')" ]
 				;;
 			esac
 		done
@@ -938,15 +938,15 @@ EOF
 	done
 }
 
-@test "Opus 5.5 standalone Claude role remains resolvable" {
+@test "Opus latest standalone Claude role remains resolvable" {
 	local real_catalog="$BATS_TEST_DIRNAME/../model-roles.json"
 	local real_settings="$BATS_TEST_DIRNAME/../settings.json"
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" review.claude
 	[ "$status" -eq 0 ]
-	[ "$output" = "claude-code/claude-opus-5-5:high" ]
+	[ "$output" = "claude-code/claude-opus-latest:high" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" --label review.claude
 	[ "$status" -eq 0 ]
-	[ "$output" = "Claude Opus 5.5 High" ]
+	[ "$output" = "Claude Opus (latest) High" ]
 	jq -e '[.. | strings | select(test("anthropic/claude-opus-5:"))] | length == 0' "$real_catalog" >/dev/null
 	jq -e '[.. | strings | select(test("anthropic/claude-opus-5:"))] | length == 0' "$real_settings" >/dev/null
 }

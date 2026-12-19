@@ -87,7 +87,7 @@ Resuming a session restores its previously selected model.
 A fresh interactive start uses the `settings.json` bootstrap (the
 `interactive.codex` role). After the startup refresh, `codex-usage.ts` compares
 only the remaining **weekly (7d)** percentages. It switches to
-`interactive.claude` (Claude Opus 5.5) if Claude has more left. A missing
+`interactive.claude` (latest Claude Opus) if Claude has more left. A missing
 weekly window counts as unknown; the 5h window is never used. A positive
 balance beats unknown, and unknown beats zero. Ties and two unknowns keep
 Astra 6.3. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
@@ -158,7 +158,10 @@ To move to a new model version, update `model-roles.json` (role model IDs,
 `run_pi_review.sh --role ROLE` resolves Pi models through the same catalog.
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
 (`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Sonnet :high;
-L2 uses Astra :max + Opus :max. Catalog is the sole source of exact model IDs.
+L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
+Claude Fable/Opus roles use the virtual `claude-code/claude-{fable,opus}-latest`
+models from `extensions/claude-latest.ts`, which route each request to the newest
+installed `claude-<family>-<major>[-<minor>]`; new releases need no catalog bump.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).
 Each reviewer retries once after failure or timeout.
 

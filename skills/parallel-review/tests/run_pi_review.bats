@@ -1130,11 +1130,15 @@ EOF
 	local ext="$TEST_ROOT/pi-claude-code"
 	mkdir -p "$ext"
 	export PI_CLAUDE_CODE_EXTENSION="$ext"
+	# No claude-latest.ts exists: pinned models must not require or load it.
+	export PI_CODING_AGENT_DIR="$TEST_ROOT/pi-agent-empty"
+	mkdir -p "$PI_CODING_AGENT_DIR"
 	run_runner 5 claude-code/claude-opus-5-5:high
 	[ "$status" -eq 0 ]
 
 	jq -e 'index("--no-extensions")' "$ARGS_LOG" >/dev/null
 	jq -e --arg ext "$ext" '.[index("-e") + 1] == $ext' "$ARGS_LOG" >/dev/null
+	jq -e '([.[] | select(. == "-e")] | length) == 1' "$ARGS_LOG" >/dev/null
 	assert_tools_absent
 }
 
@@ -1179,6 +1183,31 @@ EOF
 	[ "$status" -eq 0 ]
 
 	jq -e --arg ext "$ext" '.[index("-e") + 1] == $ext' "$ARGS_LOG" >/dev/null
+}
+
+@test "claude-code latest models also load the claude-latest extension" {
+	local agent="$TEST_ROOT/pi-agent"
+	local ext="$TEST_ROOT/pi-claude-code"
+	mkdir -p "$ext" "$agent/extensions"
+	: >"$agent/extensions/claude-latest.ts"
+	export PI_CLAUDE_CODE_EXTENSION="$ext" PI_CODING_AGENT_DIR="$agent"
+	run_runner 5 claude-code/claude-fable-latest:max
+	[ "$status" -eq 0 ]
+
+	jq -e 'index("--no-extensions") and index("--no-tools")' "$ARGS_LOG" >/dev/null
+	jq -e '([.[] | select(. == "-e")] | length) == 2' "$ARGS_LOG" >/dev/null
+	jq -e --arg ext "$ext" '. as $a | [to_entries[] | select(.value == "-e") | $a[.key + 1]] | .[0] == $ext and (.[1] | endswith("/extensions/claude-latest.ts"))' "$ARGS_LOG" >/dev/null
+}
+
+@test "claude-code latest model fails when claude-latest extension is missing" {
+	local agent="$TEST_ROOT/pi-agent"
+	local ext="$TEST_ROOT/pi-claude-code"
+	mkdir -p "$ext" "$agent"
+	export PI_CLAUDE_CODE_EXTENSION="$ext" PI_CODING_AGENT_DIR="$agent"
+	run_runner 5 claude-code/claude-opus-latest:high
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"claude-latest extension not found"* ]]
+	[ ! -f "$ARGS_LOG" ]
 }
 
 @test "claude-code model fails before side effects and keeps the pinned recovery path" {
