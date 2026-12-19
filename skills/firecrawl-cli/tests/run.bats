@@ -118,3 +118,37 @@ EOF
 	[ "$status" -eq 37 ]
 	[ ! -e "$FIRECRAWL_ARGS" ]
 }
+
+@test "search subcommand is rejected before op or firecrawl runs" {
+	FIRECRAWL_ENV_ID='firecrawl_env-1'
+	export FIRECRAWL_ENV_ID
+
+	run "$SCRIPT" search 'query'
+
+	[ "$status" -eq 2 ]
+	[[ "$output" == *'Firecrawl search is disabled'* ]]
+	[ ! -e "$FIRECRAWL_ARGS" ]
+	[ ! -e "$OP_ARGS" ]
+}
+
+@test "search-feedback subcommand is rejected without invoking firecrawl" {
+	run "$SCRIPT" search-feedback 'synthetic-id'
+
+	[ "$status" -eq 2 ]
+	[[ "$output" == *'Firecrawl search is disabled'* ]]
+	[ ! -e "$FIRECRAWL_ARGS" ]
+}
+
+@test "search after a global option value is still rejected" {
+	run "$SCRIPT" --api-key synthetic-key search 'q'
+
+	[ "$status" -eq 2 ]
+	[ ! -e "$FIRECRAWL_ARGS" ]
+}
+
+@test "map with --search on a known site is not rejected" {
+	run "$SCRIPT" map 'https://example.com' --search 'search'
+
+	[ "$status" -eq 0 ]
+	[ "$(cat "$FIRECRAWL_ARGS")" = $'map\nhttps://example.com\n--search\nsearch' ]
+}

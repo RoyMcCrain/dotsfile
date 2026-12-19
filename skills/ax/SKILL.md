@@ -40,7 +40,8 @@ converts HTML). Inspect the JSON report's HTTP success, final URL, and actual
 body; `text/plain` is valid (do not require `text/markdown`), but a `.md` suffix
 alone is not proof of usable Markdown. If the response fails or is incomplete, HTML, a login/error page, or
 otherwise unusable, stop retrying and fall back through Firecrawl using the
-corresponding official HTML page or official-site search. Save large reports
+corresponding official HTML page (use `map --search` on the official site to
+locate it if needed; Firecrawl Web search is prohibited). Save large reports
 safely and read incrementally; distinguish the raw ax JSON report from extracted
 Markdown. Reuse adequate `.firecrawl/` caches, and report actual source and
 fetch/cache date without relabeling old data as newly fetched.

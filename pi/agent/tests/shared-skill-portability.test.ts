@@ -9,7 +9,7 @@ const FIRECRAWL_ALLOWED_TOOLS = `allowed-tools:
   - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)`;
 
 const CROSS_RESEARCH_ALLOWED_TOOLS = `allowed-tools:
-  - Bash(agy *)
+  - Bash(~/.agents/skills/cross-research/scripts/agy-url-search.sh *)
   - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
   - Bash(~/.agents/skills/cross-research/scripts/grok-x-search.sh *)
   - Bash(jq *)`;
@@ -39,7 +39,6 @@ const EXPECTED_ALLOWED_TOOLS: Record<string, string> = {
   "firecrawl-monitor/SKILL.md": FIRECRAWL_ALLOWED_TOOLS,
   "firecrawl-parse/SKILL.md": FIRECRAWL_ALLOWED_TOOLS,
   "firecrawl-scrape/SKILL.md": FIRECRAWL_ALLOWED_TOOLS,
-  "firecrawl-search/SKILL.md": FIRECRAWL_ALLOWED_TOOLS,
 };
 
 const collectSkillFiles = async (root: string) => {

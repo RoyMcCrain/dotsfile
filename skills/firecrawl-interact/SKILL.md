@@ -17,8 +17,8 @@ Interact with scraped pages in a live browser session. Scrape a page first, then
 - Content requires interaction: clicks, form fills, pagination, login
 - `scrape` failed because content is behind JavaScript interaction
 - You need to navigate a multi-step flow
-- Last resort in the [workflow escalation pattern](firecrawl-cli): search → scrape → map → crawl → **interact**
-- **Never use interact for web searches** — use `search` instead
+- Last resort in the [workflow escalation pattern](firecrawl-cli): scrape → map → crawl → **interact**
+- **Never use interact for web searches** — use the `grok-search` skill instead
 
 ## Quick start
 
@@ -83,5 +83,5 @@ firecrawl scrape "https://app.example.com" --profile my-app --no-save-changes
 ## See also
 
 - [firecrawl-scrape](../firecrawl-scrape/SKILL.md) — try scrape first, escalate to interact only when needed
-- [firecrawl-search](../firecrawl-search/SKILL.md) — for web searches (never use interact for searching)
+- [grok-search](../grok-search/SKILL.md) — for web searches (never use interact for searching)
 - [firecrawl-agent](../firecrawl-agent/SKILL.md) — AI-powered extraction (less manual control)

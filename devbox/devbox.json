@@ -21,7 +21,7 @@
     "lua-language-server@latest",
     "neovim@latest",
     "yq@latest",
-    "nodejs@26",
+    "github:NixOS/nixpkgs/be7382d2fbcfc0e98017f0924ace0eb2da75cf27#nodejs_26",
     "path:./runtime-packages#deno",
     "path:./runtime-packages#bun",
     "path:./runtime-packages#temurin-bin-21",

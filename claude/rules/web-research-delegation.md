@@ -2,7 +2,7 @@
 
 ## 重要: WebSearch禁止
 
-ClaudeのWebSearchツールは使用禁止。cross-research の昇格基準を必ず先に判定し、大きいタスクは **Grok Web Search + Firecrawl + agy** で並行精査する。通常のWeb検索・発見・初期要約は Grok の `web_search` を使い、Firecrawl は公式ページ・本文の裏取りや不足補完に使う。既知の公開公式 raw-Markdown URLを単純に1回取得する場合だけ ax を優先する。
+ClaudeのWebSearchツールは使用禁止。cross-research の昇格基準を必ず先に判定し、大きいタスクは **Grok Web Search + agy Web 検索 + Firecrawl** で並行精査する。通常のWeb検索・発見・初期要約は Grok の `web_search` を第一手とし、agy の Web 検索で補完・フォールバックする。Firecrawl は公式ページ・本文の裏取りや不足補完に使う。既知の公開公式 raw-Markdown URLを単純に1回取得する場合だけ ax を優先する。
 WebSearch は `claude/settings.json` の `permissions.deny` で機械的にもブロック済み（ルールと二重化）。
 
 > Gemini CLI は 2026-06-18 に個人/無料枠のリクエスト処理を停止し Antigravity CLI (`agy`) に統合された。
@@ -11,12 +11,14 @@ WebSearch は `claude/settings.json` の `permissions.deny` で機械的にも�
 
 | 状況 | 使うもの |
 |------|----------|
-| WebSearch（検索クエリ） | **禁止** → grok-search skill |
+| WebSearch（検索クエリ） | **禁止** → grok-search skill（補完・フォールバックは agy 検索） |
+| Firecrawl の Web 検索（`firecrawl search` / `search-feedback`） | **禁止** → grok-search skill（補完・フォールバックは agy 検索） |
 | 既知の公開公式 raw-Markdown URLを1回取得 | ax HTTP/body（失敗・非Markdownなら公式ページをFirecrawl） |
 | その他の単一既知URLを1回読むだけ | WebFetch 可（軽量・即時） |
 | 通常の検索・発見・初期要約 | `/grok-search`（Grok `web_search`） |
+| Grok の不足補完・発見の突き合わせ・Grok失敗時のフォールバック | agy URL 候補検索（`/antigravity-research`、本文は Firecrawl で取得） |
 | 公式ページ本文確認、JS/SPA、複数ページ、map/crawl、構造化抽出、明示依頼 | Firecrawl skill |
-| 大きい／確証が要る調査（後述の昇格基準） | `/cross-research`（Grok Web Search + Firecrawl + agy の3レーン並行） |
+| 大きい／確証が要る調査（後述の昇格基準） | `/cross-research`（Grok Web Search + agy Web 検索 + Firecrawl の3レーン並行） |
 
 ## cross-research への昇格基準
 
@@ -35,23 +37,25 @@ WebSearch は `claude/settings.json` の `permissions.deny` で機械的にも�
 
 1. **デフォルト = Grok Web Search（昇格基準の判定後）**
    - `/grok-search` を使う。出力は毎回新しい `.firecrawl/` 配下の結果ディレクトリに保存し、クエリ・引用URL・実際の取得時刻を対応付ける。実際の `web_search` で公式ソース優先、URL付きの事実と推論を分けて初期調査する。
-   - Grokの未引用要約を確証扱いせず、出典と実際の本文を確認する。必要な公式ページや重要な事実は Firecrawl で補足・検証する。通常の質問ごとに重複したFirecrawl検索はしない。
-   - 既知の公開公式 raw-Markdown の単純な1回取得だけ ax HTTP/body を優先し、実際のHTTP成功・最終URL・本文を確認する。失敗・不完全・HTML/ログイン/エラー本文なら反復せず対応する公式HTMLまたは公式サイト検索を Firecrawl で取得する。
+   - Grokの未引用要約を確証扱いせず、出典と実際の本文を確認する。必要な公式ページや重要な事実は Firecrawl で補足・検証する。Firecrawl の Web 検索は禁止（検索は Grok と agy）。Grokで不足する発見は agy の Web 検索（`/antigravity-research`）で補い、agy が挙げたURLは本文を取得して確認する。
+   - 既知の公開公式 raw-Markdown の単純な1回取得だけ ax HTTP/body を優先し、実際のHTTP成功・最終URL・本文を確認する。失敗・不完全・HTML/ログイン/エラー本文なら反復せず対応する公式HTMLページを Firecrawl で取得する（URL不明なら公式サイトへの `map --search` で特定する）。
    - キャッシュの出典・版・鮮度が十分なら再利用し、実際の取得／確認日を保つ。
 2. **大きいタスク = 3レーン並行（ax例外より優先）**
-   - `/cross-research` で **Grok Web Search（発見・統合の主導）+ targeted Firecrawl（公式ソース/本文の確認）+ agy（補助推論）** を並行実行する。
+   - `/cross-research` で **Grok Web Search（発見・統合の主導）+ agy URL 候補検索（第2の発見レーン・軽量モデル）+ targeted Firecrawl（公式ソース/本文の確認）** を並行実行する。
    - 並行作業は独立する範囲で維持する。同じURLを複数レーンが取得したことやモデル間の合意を独立した裏取りとして数えない。
    - 情報源の権威は取得プロバイダーではなく、実際の公式ソースと本文で判断する。Xの噂や引用のない合成を事実扱いしない。
 3. **agy 単独**（任意）
    - 純粋に横断要約だけでよければ `/antigravity-research`（agy のみ、`agy -p "..."`）
    - ただし agy 単独はハルシネーションがそのまま出る。**結論に使う事実は確証扱いせず**、重要なら cross-research で裏取りする。
+   - Web 検索として使う場合の手順・出力の保存・失敗判定は `/antigravity-research` の「Web 検索として使う」を参照。
 
 ## レーン別フォールバック
 
 ### Grok Web Search が失敗
 
-- 適切なら Firecrawl で検索・確認にフォールバックし、Grok失敗とフォールバックを報告する。
-- cross-research では Firecrawl + agy を続行し、「Grok Web Search 欠落」を明記する。
+- Firecrawl 検索へはフォールバックしない。agy の Web 検索へフォールバックし、Grok失敗とフォールバックを報告する。
+- cross-research では agy 検索 + Firecrawl 確認を続行し、「Grok Web Search 欠落」を明記する。
+- Grok と agy の両方が失敗したら報告し、既知の公式URLの Firecrawl 本文確認だけ続行する。
 
 ### Firecrawl が制限中
 
@@ -60,14 +64,14 @@ WebSearch は `claude/settings.json` の `permissions.deny` で機械的にも�
 
 ### agy が失敗
 
-- Grok Web Search + Firecrawl で続行し、報告に「agy 欠落（横断推論なし）」を明記する。
+- Grok Web Search + Firecrawl で続行し、報告に「agy 欠落（第2の発見レーンなし）」を明記する。
 
 ## Firecrawl 主要コマンド
 
 以下の `firecrawl` は `~/.agents/skills/firecrawl-cli/scripts/run.sh` の略記。`FIRECRAWL_ENV_ID` の設定時に `op run` が失敗したら、直接実行で再試行しない。
 
 - `firecrawl scrape` URL本文取得 / `firecrawl map` URL探索 / `firecrawl crawl` サイト網羅 / `firecrawl agent` 構造化抽出(JSON)
-- 必要に応じ `firecrawl search` で補助検索（Grok失敗時または明示依頼など）
+- `firecrawl search` / `search-feedback` は禁止（wrapper が拒否する）。サイト内のURL絞り込みは `firecrawl map --search` を使う。
 - 結果は `.firecrawl/` に保存（再取得回避）。従量課金・トークン費用に留意。
 
 ## Grok Web Search

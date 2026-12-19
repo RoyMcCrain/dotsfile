@@ -19,7 +19,7 @@ Convert local **DOCX**, **PPTX**, and **XLSX** files to Markdown for reading and
 | ----- | ----- |
 | Local `.docx`, `.pptx`, `.xlsx` | **This skill** |
 | Local PDF, DOC, ODT, RTF, XLS, HTML | [firecrawl-parse](../firecrawl-parse/SKILL.md) |
-| URLs | Firecrawl scrape/search — not this skill |
+| URLs | Firecrawl scrape (Web search: grok-search) — not this skill |
 | Create/edit documents | Use authoring tools — not this skill |
 | Visual slide/page fidelity | Render to images/PDF separately — Markdown is text-only |
 

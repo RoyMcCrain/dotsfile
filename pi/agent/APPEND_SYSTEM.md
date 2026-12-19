@@ -36,9 +36,9 @@
 
 ## Web Research Rules
 
-- cross-research の昇格基準をルート選択より先に判定する。コード・設計・依存判断、独立した複数ソース検証、直近12ヶ月で変動する事実、矛盾の予想があれば `cross-research` が優先。3レーンは Grok Web Search が発見・統合を主導し、Firecrawl が対象公式ソース/本文を検証、agy が補助推論する。既知 Markdown URL は免除にならない。
-- それ以外の通常のWeb検索・URL発見・初期要約は `grok-search`（実際の Grok `web_search`）を使う。Firecrawlは公式ページ本文・重要事実の裏取り、不足補完、JS/SPA/複数ページ/map/crawl/構造化抽出、明示依頼に使い、通常質問ごとの重複検索はしない。Grok失敗時のFirecrawl fallbackは明示する。
-- 単純な1回の取得で、既知の公開公式 raw-Markdown URLに限り `ax` のHTTP/bodyモードを優先する（`--md` ではない）。HTTP成功・最終URL・実際の本文を検査し、失敗、不完全、HTML/ログイン/エラー本文なら反復せず公式HTMLページまたは公式サイト検索を Firecrawl で取得する。既存 `.firecrawl/` キャッシュは出典・版・鮮度が十分なら再利用し、実際の出典と取得／キャッシュ日を保つ。
+- cross-research の昇格基準をルート選択より先に判定する。コード・設計・依存判断、独立した複数ソース検証、直近12ヶ月で変動する事実、矛盾の予想があれば `cross-research` が優先。3レーンは Grok Web Search が発見・統合を主導し、agy の URL 候補検索（軽量モデル）が第2の発見レーンを担い、Firecrawl が対象公式ソース/本文を検証する。既知 Markdown URL は免除にならない。
+- それ以外の通常のWeb検索・URL発見・初期要約は `grok-search`（実際の Grok `web_search`）を使う。Firecrawlは公式ページ本文・重要事実の裏取り、不足補完、JS/SPA/複数ページ/map/crawl/構造化抽出、明示依頼に使う。Firecrawl の Web 検索（`search` / `search-feedback`）は明示依頼があっても禁止し、検索・URL発見は Grok と agy の Web 検索で行う（`map --search` と `monitor --queries` は対象外）。agy 検索（`antigravity-research` skill）は Grok の不足補完・発見の突き合わせ・Grok失敗時の明示的フォールバックに使う。agy の役割は URL 候補を出すことで、詳細・本文は Firecrawl で取得する。
+- 単純な1回の取得で、既知の公開公式 raw-Markdown URLに限り `ax` のHTTP/bodyモードを優先する（`--md` ではない）。HTTP成功・最終URL・実際の本文を検査し、失敗、不完全、HTML/ログイン/エラー本文なら反復せず公式HTMLページを Firecrawl で取得する（URL不明なら公式サイトへの `map --search` で特定する）。既存 `.firecrawl/` キャッシュは出典・版・鮮度が十分なら再利用し、実際の出典と取得／キャッシュ日を保つ。
 
 次のどれか1つでも該当したら `cross-research` に昇格する:
 
@@ -48,7 +48,7 @@
 - ソースの矛盾が予想される。
 
 - 純粋な横断要約だけでよい場合は `antigravity-research` skill を使ってよい。
-- `agy` 単独やGrokの未引用合成は確証扱いせず、重要な事実は公式ソース本文で裏取りする。複数レーンの合意や同一URLは独立証拠ではなく、権威は取得者でなく実ソース/本文による。
+- `agy` 単独やGrokの未引用合成は確証扱いせず、重要な事実は公式ソース本文で裏取りする。agy が挙げたURLは本文を取得して確認するまで未検証として扱う。複数レーンの合意や同一URLは独立証拠ではなく、権威は取得者でなく実ソース/本文による。
 - 判断に迷ったら `cross-research` に昇格する。
-- Grok失敗時にFirecrawlへフォールバックしたら明記する。Firecrawlが使えない場合は専用の `~/.agents/skills/firecrawl-cli/scripts/run.sh --status` で状態を確認する。出典・版・鮮度が十分なキャッシュがなければ公式本文未裏取りと明記し、推測を確証扱いしない。
+- Grok失敗時は Firecrawl 検索へフォールバックせず、agy の Web 検索へフォールバックして明記する。両方失敗したら報告する（既知の公式URLの本文取得は続行可）。Firecrawlが使えない場合は専用の `~/.agents/skills/firecrawl-cli/scripts/run.sh --status` で状態を確認する。出典・版・鮮度が十分なキャッシュがなければ公式本文未裏取りと明記し、推測を確証扱いしない。
 - Firecrawlの取得結果は `.firecrawl/` の既存保存結果を再利用し、不要な再取得を避ける。

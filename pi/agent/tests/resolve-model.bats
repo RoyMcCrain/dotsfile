@@ -832,7 +832,7 @@ EOF
 	export MODEL_ROLES_FILE="$real_catalog"
 	run "$RESOLVER" --list
 	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' codex.default impl.default impl.haiku impl.luna impl.muse interactive.claude interactive.codex research.xai review.claude review.codex | sort)" ]
+	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' codex.default impl.default impl.haiku impl.luna impl.muse interactive.claude interactive.codex research.agy research.xai review.claude review.codex | sort)" ]
 	for role in review.grok review.fugu review.muse review.deepseek route.fugu.base route.fugu.ultra impl.deepseek oss.design oss.impl oss.review; do
 		run "$RESOLVER" "$role"
 		[ "$status" -ne 0 ]
@@ -849,6 +849,9 @@ EOF
 		impl.muse) [ "$output" = "meta/muse-spark-1.3-contributor:high" ] ;;
 		esac
 	done
+	run "$RESOLVER" --field agy research.agy
+	[ "$status" -eq 0 ]
+	[ "$output" = "gemini-4-hydrogen-low" ]
 }
 
 @test "production catalog resolves impl.default to Luna high for Pi" {
