@@ -6,16 +6,16 @@
       "label": "Codex GPT-6.3 Astra High"
     },
     "review.claude": {
-      "pi": "claude-code/claude-opus-5-5:high",
-      "label": "Claude Opus 5.5 High"
+      "pi": "claude-code/claude-opus-latest:high",
+      "label": "Claude Opus (latest) High"
     },
     "interactive.codex": {
       "pi": "openai/gpt-6.3-astra",
       "label": "Codex GPT-6.3 Astra"
     },
     "interactive.claude": {
-      "pi": "claude-code/claude-opus-5-5",
-      "label": "Claude Opus 5.5"
+      "pi": "claude-code/claude-opus-latest",
+      "label": "Claude Opus (latest)"
     },
     "impl.default": {
       "pi": "openai/gpt-6-luna:high",
@@ -60,7 +60,7 @@
         "pi": "openai/gpt-6.3-astra:max"
       },
       {
-        "pi": "claude-code/claude-opus-5-5:max"
+        "pi": "claude-code/claude-fable-latest:max"
       }
     ]
   }
