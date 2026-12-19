@@ -34,7 +34,7 @@ EOF
 	printf '{"synthetic":true}\n' >"$REPO/devbox/devbox.json"
 	printf 'synthetic flake\n' >"$REPO/devbox/runtime-packages/flake.nix"
 	printf '{"synthetic":true}\n' >"$REPO/devbox/runtime-packages/flake.lock"
-	printf '{"synthetic":true}\n' >"$REPO/devbox/runtime-packages/versions.json"
+	printf '{"synthetic":"versions"}\n' >"$REPO/devbox/runtime-packages/versions.json"
 	mkdir -p "$REPO/pi/agent"
 	printf '{"synthetic":true}\n' >"$REPO/pi/agent/model-roles.json"
 	mkdir -p "$REPO/claude/commands" "$REPO/antigravity/skills/context-loader" "$REPO/codex/hooks" "$REPO/codex/skills" "$REPO/pi/agent/extensions" "$REPO/pi/agent/lib"

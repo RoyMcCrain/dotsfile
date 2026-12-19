@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-	printf 'Usage: update_runtimes.sh [--check] [--no-build] [--install] [--now deno|bun]...\n' >&2
+	printf 'Usage: update_runtimes.sh [--check] [--no-build] [--install] [--now deno|bun]... | --pinned --install\n' >&2
 }
 
 die() {
@@ -13,6 +13,7 @@ die() {
 check=false
 no_build=false
 install=false
+pinned=false
 overrides=()
 while (($#)); do
 	case "$1" in
@@ -24,6 +25,9 @@ while (($#)); do
 		;;
 	--install)
 		install=true; shift
+		;;
+	--pinned)
+		pinned=true; shift
 		;;
 	--now)
 		(($# >= 2)) || {
@@ -41,7 +45,7 @@ while (($#)); do
 		;;
 	esac
 done
-if $check && $install; then
+if { $check && $install; } || { $pinned && { ! $install || $check || ((${#overrides[@]})); }; }; then
 	usage
 	exit 1
 fi
@@ -54,13 +58,32 @@ AX_BIN=${AX_BIN:-ax}
 NIX_BIN=${NIX_BIN:-nix}
 DEVBOX_BIN=${DEVBOX_BIN:-devbox}
 VERSIONS=$RUNTIME_DIR/versions.json
+install_runtime() {
+	local runtime_dest item
+	runtime_dest=$DEVBOX_GLOBAL_DIR/runtime-packages
+	[[ ! -L $runtime_dest ]] || die "refusing symlink runtime packages directory: $runtime_dest"
+	mkdir -p -- "$runtime_dest"
+	for item in flake.nix flake.lock versions.json; do
+		[[ ! -L $runtime_dest/$item ]] || die "refusing symlink runtime package file: $runtime_dest/$item"
+	done
+	for item in flake.nix flake.lock versions.json; do
+		cp -- "$RUNTIME_DIR/$item" "$runtime_dest/$item"
+	done
+	"$DEVBOX_BIN" global install
+}
+if $pinned; then
+	install_runtime
+	exit 0
+fi
 SYSTEMS=(aarch64-darwin x86_64-linux aarch64-linux)
 TOOLS=(nodejs deno bun temurin-bin-21)
 NOW=${UPDATE_RUNTIMES_NOW:-$(date -u +%s)}
 [[ $NOW =~ ^[0-9]+$ ]] || die 'UPDATE_RUNTIMES_NOW must be epoch seconds'
 TMP=$(mktemp "$RUNTIME_DIR/.versions.XXXXXX")
 OLD=$(mktemp "$RUNTIME_DIR/.versions-old.XXXXXX")
+restore_on_exit=false
 cleanup() {
+	if $restore_on_exit; then cp -- "$OLD" "$VERSIONS"; fi
 	rm -f -- "$TMP" "$TMP.next" "$TMP.formatted" "$OLD"
 }
 trap cleanup EXIT
@@ -109,7 +132,9 @@ resolve_nodejs() {
 pick_github_release() {
 	local tool=$1 repo=$2 tag_prefix=$3 current=$4 age=$5 releases rows epoch cutoff override=false eligible=''
 	local version
-	for override_tool in "${overrides[@]}"; do [[ $override_tool == "$tool" ]] && override=true; done
+	if ((${#overrides[@]})); then
+		for override_tool in "${overrides[@]}"; do [[ $override_tool == "$tool" ]] && override=true; done
+	fi
 	if $override || ((age == 0)); then cutoff=9223372036854775807; else cutoff=$((NOW - age * 86400)); fi
 	releases=$(fetch "https://api.github.com/repos/$repo/releases?per_page=30") || fail_tool "$tool" 'unable to fetch releases'
 	# jq converts the timestamp so this also works with BSD date (macOS).
@@ -127,7 +152,7 @@ pick_github_release() {
 	ELIGIBLE_VERSION=$eligible
 	if [[ -n $eligible ]] && [[ $(printf '%s\n%s\n' "$current" "$eligible" | sort -V | tail -n1) == "$eligible" ]]; then SELECTED_VERSION=$eligible; fi
 	HOLDING_VERSION=''
-	if [[ -n $NEWEST_VERSION && (-z $ELIGIBLE_VERSION || $(printf '%s\n%s\n' "$ELIGIBLE_VERSION" "$NEWEST_VERSION" | sort -V | tail -n1) == "$NEWEST_VERSION" && $ELIGIBLE_VERSION != "$NEWEST_VERSION") ]] && ! $override && ((age > 0)); then HOLDING_VERSION=$NEWEST_VERSION; fi
+	if [[ -n $NEWEST_VERSION && (-z $ELIGIBLE_VERSION || $(printf '%s\n%s\n' "$ELIGIBLE_VERSION" "$NEWEST_VERSION" | sort -V | tail -n1) == "$NEWEST_VERSION" && $ELIGIBLE_VERSION != "$NEWEST_VERSION") ]] && [[ $(printf '%s\n%s\n' "$SELECTED_VERSION" "$NEWEST_VERSION" | sort -V | tail -n1) == "$NEWEST_VERSION" && $SELECTED_VERSION != "$NEWEST_VERSION" ]] && ! $override && ((age > 0)); then HOLDING_VERSION=$NEWEST_VERSION; fi
 	unset eligible
 }
 
@@ -221,44 +246,34 @@ for tool in "${TOOLS[@]}"; do
 	if [[ -n $HOLDING_VERSION ]]; then line+=" [holding back $HOLDING_VERSION until it is ${age}d old; --now $tool to override]"; fi
 	printf '%s\n' "$line"
 done
+output_has_version() {
+	local output=$1 version=$2 escaped
+	escaped=${version//./\\.}
+	escaped=${escaped//+/\\+}
+	[[ $output =~ (^|[^0-9.])${escaped}($|[^0-9.+]) ]]
+}
 if $check; then
 	((${#changed[@]} == 0)) || exit 10
 	exit 0
 fi
 if ((${#changed[@]})); then
 	jq '.' "$TMP" >"$TMP.formatted"
+	restore_on_exit=true
 	mv -- "$TMP.formatted" "$VERSIONS"
 	if ! $no_build; then
 		for tool in "${changed[@]}"; do
-			path=$("$NIX_BIN" build "path:$RUNTIME_DIR#$tool" --no-link --print-out-paths) || {
-				cp -- "$OLD" "$VERSIONS"
-				fail_tool "$tool" 'build failed'
-			}
+			path=$("$NIX_BIN" build "path:$RUNTIME_DIR#$tool" --no-link --print-out-paths) || fail_tool "$tool" 'build failed'
 			case "$tool" in
 			nodejs) exe=bin/node ;;
 			deno) exe=bin/deno ;;
 			bun) exe=bin/bun ;;
 			temurin-bin-21) exe=bin/java ;;
 			esac
-			output=$("$path/$exe" --version 2>&1) || {
-				cp -- "$OLD" "$VERSIONS"
-				fail_tool "$tool" 'smoke test failed'
-			}
+			output=$("$path/$exe" --version 2>&1) || fail_tool "$tool" 'smoke test failed'
 			version=$(jq -er --arg t "$tool" '.[$t].version' "$VERSIONS")
-			[[ $output == *"$version"* ]] || {
-				cp -- "$OLD" "$VERSIONS"
-				fail_tool "$tool" 'smoke test version mismatch'
-			}
+			output_has_version "$output" "$version" || fail_tool "$tool" 'smoke test version mismatch'
 		done
 	fi
+	restore_on_exit=false
 fi
-if $install; then
-	runtime_dest=$DEVBOX_GLOBAL_DIR/runtime-packages
-	[[ ! -L $runtime_dest ]] || die "refusing symlink runtime packages directory: $runtime_dest"
-	mkdir -p -- "$runtime_dest"
-	for item in flake.nix flake.lock versions.json; do
-		[[ ! -L $runtime_dest/$item ]] || die "refusing symlink runtime package file: $runtime_dest/$item"
-		cp -- "$RUNTIME_DIR/$item" "$runtime_dest/$item"
-	done
-	"$DEVBOX_BIN" global install
-fi
+if $install; then install_runtime; fi

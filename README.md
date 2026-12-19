@@ -53,7 +53,7 @@ Node.js 26、Deno、Bun、Eclipse Temurin JDK 21 は、`devbox/runtime-packages`
 
 Deno と Bun は、公開から `versions.json` の `min_age_days`（3 日）を過ぎたリリースの中で最新のものを選ぶ。待機中の新しい版があれば、更新スクリプトの出力に表示される。セキュリティ修正などで急ぐときは `--now deno` または `--now bun` で待機を無視できる。Node.js と Temurin は待機なしで最新を選ぶ。
 
-Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。リポジトリを pull して `versions.json` が変わった場合も、同じコマンドで反映する。
+Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。pull で `versions.json` が変わったときは、固定された版をそのまま入れる `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（配布元には問い合わせず、`versions.json` も書き換えない）。
 
 ### pnpm / LSP
 
