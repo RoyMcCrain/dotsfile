@@ -34,6 +34,7 @@ EOF
 	printf '{"synthetic":true}\n' >"$REPO/devbox/devbox.json"
 	printf 'synthetic flake\n' >"$REPO/devbox/runtime-packages/flake.nix"
 	printf '{"synthetic":true}\n' >"$REPO/devbox/runtime-packages/flake.lock"
+	printf '{"synthetic":true}\n' >"$REPO/devbox/runtime-packages/versions.json"
 	mkdir -p "$REPO/pi/agent"
 	printf '{"synthetic":true}\n' >"$REPO/pi/agent/model-roles.json"
 	mkdir -p "$REPO/claude/commands" "$REPO/antigravity/skills/context-loader" "$REPO/codex/hooks" "$REPO/codex/skills" "$REPO/pi/agent/extensions" "$REPO/pi/agent/lib"
@@ -364,6 +365,7 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.claude/commands")" = "$(realpath "$REPO")/claude/commands" ]
 	[ ! -e "$REPO/claude/commands/commands" ]
 	cmp "$REPO/devbox/runtime-packages/flake.nix" "$HOME_FIXTURE/.local/share/devbox/global/default/runtime-packages/flake.nix"
+	cmp "$REPO/devbox/runtime-packages/versions.json" "$HOME_FIXTURE/.local/share/devbox/global/default/runtime-packages/versions.json"
 }
 
 @test 'Hunk profile link is created before install and resolves after profile appears' {
