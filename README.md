@@ -15,7 +15,7 @@ https://www.jetify.com/devbox/docs/installing_devbox/
 devbox globalの設定は以下のように管理：
 ```
 ~/.local/share/devbox/global/default/devbox.json → dotsfile/devbox/devbox.json (symlink)
-~/.local/share/devbox/global/default/runtime-packages/ (実ディレクトリ。flake.nix と flake.lock のコピー)
+~/.local/share/devbox/global/default/runtime-packages/ (実ディレクトリ。flake.nix、flake.lock、versions.json のコピー)
 ```
 Nix の pure evaluation がこの構成での symlink 経由の flake 参照を拒否するため、`runtime-packages` は symlink ではなく実体のコピーにする。
 
@@ -43,16 +43,17 @@ refresh-global  # devboxが自動定義するalias
 
 ### Runtime versions
 
-Node.js 26 は Devbox のパッケージカタログから解決する。Deno 2.9.8、Bun 1.4.4、Eclipse Temurin JDK 21 (21.0.13+9) は、カタログに固定バージョンがないため、`devbox/runtime-packages` の flake で公式バイナリのバージョンと SHA-256 を固定している。
+Node.js 26、Deno、Bun、Eclipse Temurin JDK 21 は、`devbox/runtime-packages` の flake で公式バイナリをインストールする。バージョン、URL、SHA-256 は `versions.json` にあり、`flake.nix` が読み込む。
 
-pin を更新するときは `devbox/runtime-packages/flake.nix` と必要に応じて `flake.lock` を編集し、次のコマンドで global 側の実体コピーを同期してからインストールする（セットアップスクリプト全体の再実行は不要）：
+最新版と公式チェックサムを取得して更新するには、次のコマンドを実行する。更新後、変更分を `nix build` して起動を確認し、global 側へコピーして `devbox global install` を実行する。更新の確認だけなら `--check` を指定し、更新がある場合は終了コード 10 が返る。
 
 ```bash
-cp devbox/runtime-packages/flake.nix devbox/runtime-packages/flake.lock ~/.local/share/devbox/global/default/runtime-packages/
-devbox global install
+./scripts/build_env/update_runtimes.sh --install
 ```
 
-対象パッケージがカタログで利用可能になったら、`devbox/devbox.json` の `path:` エントリを通常のカタログパッケージに戻し、このローカル flake コピーの設定と説明を削除する。
+Deno と Bun は、公開から `versions.json` の `min_age_days`（3 日）を過ぎたリリースの中で最新のものを選ぶ。待機中の新しい版があれば、更新スクリプトの出力に表示される。セキュリティ修正などで急ぐときは `--now deno` または `--now bun` で待機を無視できる。Node.js と Temurin は待機なしで最新を選ぶ。
+
+Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。pull で `versions.json` が変わったときは、固定された版をそのまま入れる `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（配布元には問い合わせず、`versions.json` も書き換えない）。
 
 ### pnpm / LSP
 

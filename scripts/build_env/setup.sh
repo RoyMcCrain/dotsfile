@@ -100,7 +100,7 @@ if [[ -L "$runtime_dir" ]]; then
 	exit 1
 fi
 mkdir -p "$runtime_dir"
-for item in flake.nix flake.lock; do
+for item in flake.nix flake.lock versions.json; do
 	[[ ! -L "$runtime_dir/$item" ]] || {
 		say "refusing symlink runtime package file: $runtime_dir/$item" >&2
 		exit 1
