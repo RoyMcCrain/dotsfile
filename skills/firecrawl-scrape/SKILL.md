@@ -15,8 +15,8 @@ Scrape one or more URLs. Returns clean, LLM-optimized markdown. Multiple URLs ar
 ## When to use
 
 - You have a specific URL and want its content, except a simple one-off fetch from a known public official raw-Markdown URL (ax first; Firecrawl for failure/non-Markdown fallback).
-- The page is JS-rendered (SPA), was found via search, or is part of a multi-URL task.
-- Step 2 in the [workflow escalation pattern](firecrawl-cli): search → **scrape** → map → crawl → interact
+- The page is JS-rendered (SPA), was found via Grok Web Search, or is part of a multi-URL task.
+- Step 1 in the [workflow escalation pattern](firecrawl-cli): **scrape** → map → crawl → interact
 
 ## Quick start
 
@@ -65,6 +65,6 @@ firecrawl scrape "https://example.com/pricing" --query "What is the enterprise p
 
 ## See also
 
-- [firecrawl-search](../firecrawl-search/SKILL.md) — find pages when you don't have a URL
+- [grok-search](../grok-search/SKILL.md) — find pages when you don't have a URL (Firecrawl search is prohibited)
 - [firecrawl-interact](../firecrawl-interact/SKILL.md) — when scrape can't get the content, use `interact` to click, fill forms, etc.
 - [firecrawl-download](../firecrawl-download/SKILL.md) — bulk download an entire site to local files

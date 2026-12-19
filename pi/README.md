@@ -145,9 +145,9 @@ Saved review history and audit results are left untouched.
 
 Current roles are `review.codex`, `review.claude`, `interactive.codex`,
 `interactive.claude`, `impl.default`, `impl.haiku`, `impl.luna`, `impl.muse`,
-`research.xai`, and `codex.default`. `interactive.*` drives only the TUI startup
+`research.xai`, `research.agy`, and `codex.default`. `interactive.*` drives only the TUI startup
 choice above; the thinking suffix is omitted so Pi's own thinking setting applies. Claude and OpenAI
-handle default implementation and review; Grok is reserved for research.
+handle default implementation and review; Grok is reserved for research (plus the lightweight `research.agy` agy model for URL-candidate search).
 `impl.muse` uses Meta Muse Spark 1.3 Contributor with explicit sharing approval.
 These roles do not restrict Pi's built-in interactive model catalog or delete
 credentials. Removed skills/extensions require Pi `/reload` or restart to
@@ -676,11 +676,11 @@ exposure is controlled by which runtime directory links the skill.
 | Skill | Invoke | Notes |
 | ----- | ------ | ----- |
 | `ax` | `/skill:ax` | Simple known public official raw-Markdown fetch only; classify cross-research first, validate response, Firecrawl fallback |
-| `grok-search` | `/skill:grok-search` | Ordinary Web search/discovery with Grok `web_search`; canonical source: `skills/grok-search` |
+| `grok-search` | `/skill:grok-search` | Ordinary Web search/discovery with Grok `web_search`; agy URL-candidate search supplements/falls back; canonical source: `skills/grok-search` |
 | `firecrawl` | `/skill:firecrawl` | Official-page/body verification, gaps, JS, scrape/crawl, multi-page; source dir: `skills/firecrawl-cli` |
 | `firecrawl-agent` | `/skill:firecrawl-agent` | structured extraction |
-| `cross-research` | `/skill:cross-research` | Grok Web Search lead + targeted Firecrawl + agy 並列検証 |
-| `antigravity-research` | `/skill:antigravity-research` | agy のみ（未検証サマリ） |
+| `cross-research` | `/skill:cross-research` | Grok Web Search lead + agy URL-candidate search + targeted Firecrawl 並列検証 |
+| `antigravity-research` | `/skill:antigravity-research` | agy のみ（未検証サマリ、URL 候補検索の補完・フォールバック） |
 
 **cmux** (20 skills): `cmux`, `cmux-architecture`, … — all under `skills/`
 and auto-discovered by `list_shared_agent_skills.sh`.

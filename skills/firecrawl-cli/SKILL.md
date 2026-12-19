@@ -1,7 +1,7 @@
 ---
 name: firecrawl
 description: |
-  Use Firecrawl to verify/fetch official source bodies, fill research gaps, handle JS pages, multi-page work, crawling, structured extraction, or explicit Firecrawl requests. Ordinary Web search/discovery defaults to `/grok-search`; do not trigger this skill as the generic search default. A simple fetch of a known public official raw-Markdown URL uses ax first; Firecrawl handles failures/non-Markdown fallback. Do NOT trigger for local file operations, git, deployments, or code editing. Classify cross-research first: multi-source, technical/design/dependency decisions, recent variable facts, or likely contradictions escalate to `/cross-research` (Grok Web Search + targeted Firecrawl + agy).
+  Use Firecrawl to verify/fetch official source bodies, fill research gaps on known URLs, handle JS pages, multi-page work, crawling, or structured extraction. Firecrawl Web search (`search`, `search-feedback`) is prohibited and rejected by the wrapper; all Web search/discovery goes to `/grok-search` (supplemented by agy Web search via `/antigravity-research`). A simple fetch of a known public official raw-Markdown URL uses ax first; Firecrawl handles failures/non-Markdown fallback. Do NOT trigger for local file operations, git, deployments, or code editing. Classify cross-research first: multi-source, technical/design/dependency decisions, recent variable facts, or likely contradictions escalate to `/cross-research` (Grok Web Search + targeted Firecrawl + agy).
 allowed-tools:
   - Bash(~/.agents/skills/firecrawl-cli/scripts/run.sh *)
 ---
@@ -12,7 +12,7 @@ All `firecrawl …` examples are shorthand: run `~/.agents/skills/firecrawl-cli/
 
 Use Firecrawl to fetch and verify source bodies, supplement Grok Web Search, and handle complex site extraction.
 
-Before checking Firecrawl prerequisites or making verification requests, classify cross-research escalation under Web Research Rules. Ordinary search/discovery defaults to `/grok-search`; use Firecrawl for cited official-page verification, gaps, JS pages, multi-page research, map/crawl, structured extraction, explicit requests, or disclosed Grok-failure fallback. For a simple one-off retrieval from a known public official raw-Markdown URL, use ax HTTP/body mode first; validate HTTP success, final URL, and usable Markdown body. If it fails or returns incomplete/non-Markdown content (including HTML, login, or error pages), stop retrying and use Firecrawl on the corresponding official HTML page or official-site search. Reuse adequate `.firecrawl/` cache regardless of backend, preserving real source and fetch/cache date. No Firecrawl status/auth/install check is needed solely for an ax-qualifying fetch.
+Before checking Firecrawl prerequisites or making verification requests, classify cross-research escalation under Web Research Rules. Ordinary search/discovery uses `/grok-search`; Firecrawl Web search (`search`, `search-feedback`) is prohibited and rejected by the wrapper. Use Firecrawl for cited official-page verification, gaps on known URLs, JS pages, multi-page research, map/crawl, or structured extraction. For a simple one-off retrieval from a known public official raw-Markdown URL, use ax HTTP/body mode first; validate HTTP success, final URL, and usable Markdown body. If it fails or returns incomplete/non-Markdown content (including HTML, login, or error pages), stop retrying and use Firecrawl on the corresponding official HTML page, or `map --search` on the official site to locate it. Reuse adequate `.firecrawl/` cache regardless of backend, preserving real source and fetch/cache date. No Firecrawl status/auth/install check is needed solely for an ax-qualifying fetch.
 
 Run `~/.agents/skills/firecrawl-cli/scripts/run.sh --help` or `~/.agents/skills/firecrawl-cli/scripts/run.sh <command> --help` for full option details.
 
@@ -36,7 +36,7 @@ Must be installed. Check with `~/.agents/skills/firecrawl-cli/scripts/run.sh --s
 - **Credits**: Remaining API credits for this billing cycle. Each operation consumes credits.
 - **.firecrawl / .gitignore**: Whether a local `.firecrawl/` output directory exists and whether it's gitignored.
 
-Authenticating gives the best results. Prefer a free account via `firecrawl init --browser` (browser login) or a `FIRECRAWL_API_KEY` whenever the human can sign up. If you cannot obtain a key and the human cannot sign up, you can still search, scrape, and interact without an API key on the keyless free tier (rate-limited). See [agent onboarding](https://www.firecrawl.dev/agent-onboarding/SKILL.md) for the full set of onboarding paths.
+Authenticating gives the best results. Prefer a free account via `firecrawl init --browser` (browser login) or a `FIRECRAWL_API_KEY` whenever the human can sign up. If you cannot obtain a key and the human cannot sign up, you can still scrape and interact without an API key on the keyless free tier (rate-limited). See [agent onboarding](https://www.firecrawl.dev/agent-onboarding/SKILL.md) for the full set of onboarding paths.
 
 If not ready, see [rules/install.md](rules/install.md). For output handling guidelines, see [rules/security.md](rules/security.md).
 
@@ -47,24 +47,19 @@ mkdir -p .firecrawl
 ~/.agents/skills/firecrawl-cli/scripts/run.sh scrape "https://firecrawl.dev" -o .firecrawl/install-check.md
 ```
 
-```bash
-~/.agents/skills/firecrawl-cli/scripts/run.sh search "query" --scrape --limit 3
-```
-
 ## Workflow
 
-When Firecrawl supplementation is needed, follow this escalation pattern (ordinary discovery starts with `grok-search`):
+When Firecrawl supplementation is needed, follow this escalation pattern (discovery without a URL uses `grok-search`):
 
-1. **Search** - No specific URL yet. Find pages, answer questions, discover sources.
-2. **Scrape** - Have a URL. Extract its content directly.
-3. **Map + Scrape** - Large site or need a specific subpage. Use `map --search` to find the right URL, then scrape it.
-4. **Crawl** - Need bulk content from an entire site section (e.g., all /docs/).
-5. **Monitor** - Need recurring checks or ongoing alerts. Prefer setting a monitor with `--page` plus `--goal` instead of doing repeated one-off scrapes.
-6. **Interact** - Scrape first, then interact with the page (pagination, modals, form submissions, multi-step navigation).
+1. **Scrape** - Have a URL. Extract its content directly.
+2. **Map + Scrape** - Large site or need a specific subpage. Use `map --search` to find the right URL, then scrape it.
+3. **Crawl** - Need bulk content from an entire site section (e.g., all /docs/).
+4. **Monitor** - Need recurring checks or ongoing alerts. Prefer setting a monitor with `--page` plus `--goal` instead of doing repeated one-off scrapes.
+5. **Interact** - Scrape first, then interact with the page (pagination, modals, form submissions, multi-step navigation).
 
 | Need                        | Command               | When                                                      |
 | --------------------------- | --------------------- | --------------------------------------------------------- |
-| Find pages on a topic       | `search`              | No specific URL yet                                       |
+| Find pages on a topic       | — (use skill)          | Web search: use [grok-search](../grok-search/SKILL.md); Firecrawl search is prohibited |
 | Get a page's content        | `scrape`              | Have a URL; except simple known official raw-Markdown fetches (ax first) |
 | Find URLs within a site     | `map`                 | Need to locate a specific subpage                         |
 | Bulk extract a site section | `crawl`               | Need many pages (e.g., all /docs/)                        |
@@ -81,7 +76,7 @@ For detailed command reference, run `firecrawl <command> --help`.
 
 - Use `scrape` first. It handles static pages and JS-rendered SPAs.
 - Use `scrape` + `interact` when you need to interact with a page, such as clicking buttons, filling out forms, navigating through a complex site, infinite scroll, or when scrape fails to grab all the content you need.
-- Never use interact for web searches - use `search` instead.
+- Never use interact for web searches - use the [grok-search](../grok-search/SKILL.md) skill instead.
 
 **Monitor:** Schedule recurring scrapes or crawls and diff each result against the last retained snapshot. Bias toward `monitor` when the user's goal is ongoing change detection, alerting, or repeated checks over time. For a single page, default to setting a monitor with `--page <url>` and `--goal "..."`. Use for product pages, docs, blogs, changelogs, competitor sites — any page where changes matter. Each monitor should include a short `goal` describing what changes matter, and each check labels pages as `same`, `new`, `changed`, `removed`, or `error`, with webhook and email notification options.
 
@@ -212,12 +207,11 @@ Use `modes: ["json", "git-diff"]` for **mixed mode**: you get both `diff.json` (
 
 **Avoid redundant fetches:**
 
-- `search --scrape` already fetches full page content. Don't re-scrape those URLs.
 - Check `.firecrawl/` for existing data before fetching again.
 
 ## When to Load References
 
-- **Ordinary Web search or finding sources first** -> [grok-search](../grok-search/SKILL.md); use [firecrawl-search](../firecrawl-search/SKILL.md) for explicit Firecrawl search, gaps, or fallback
+- **Ordinary Web search or finding sources first** -> [grok-search](../grok-search/SKILL.md) (Firecrawl Web search is prohibited)
 - **Scraping a known URL** -> [firecrawl-scrape](../firecrawl-scrape/SKILL.md) (except qualifying raw-Markdown one-off; ax first)
 - **Finding URLs on a known site** -> [firecrawl-map](../firecrawl-map/SKILL.md)
 - **Bulk extraction from a docs section or site** -> [firecrawl-crawl](../firecrawl-crawl/SKILL.md)
@@ -237,15 +231,12 @@ Use `modes: ["json", "git-diff"]` for **mixed mode**: you get both `diff.json` (
 Unless the user specifies to return in context, write results to `.firecrawl/` with `-o`. Add `.firecrawl/` to `.gitignore`. Always quote URLs - shell interprets `?` and `&` as special characters.
 
 ```bash
-firecrawl search "react hooks" -o .firecrawl/search-react-hooks.json --json
 firecrawl scrape "<url>" -o .firecrawl/page.md
 ```
 
 Naming conventions:
 
 ```
-.firecrawl/search-{query}.json
-.firecrawl/search-{query}-scraped.json
 .firecrawl/{site}-{path}.md
 ```
 
@@ -258,40 +249,9 @@ grep -n "keyword" .firecrawl/file.md
 
 Single format outputs raw content. Multiple formats (e.g., `--format markdown,links`) output JSON.
 
-## Working with Results
-
-These patterns are useful when working with file-based output (`-o` flag) for complex tasks:
-
-```bash
-# Extract URLs from search
-jq -r '.data.web[].url' .firecrawl/search.json
-
-# Get titles and URLs
-jq -r '.data.web[] | "\(.title): \(.url)"' .firecrawl/search.json
-```
-
-## After search: send feedback (refunds 1 credit)
-
-Search costs 2 credits per call. **After you finish using a search result**, send structured feedback in the background. The first feedback per search id refunds 1 credit and feeds search-quality improvements.
-
-```bash
-SEARCH_ID=$(jq -r '.id' .firecrawl/search-react-hooks.json)
-
-firecrawl search-feedback "$SEARCH_ID" \
-  --rating good \
-  --valuable-sources '[{"url":"https://react.dev/reference/react/hooks","reason":"Authoritative"}]' \
-  --missing-content '[{"topic":"useDeferredValue example"},{"topic":"Server Components hooks"}]' \
-  --query-suggestions "Boost react.dev for react-hooks queries" \
-  --silent &
-```
-
-The most useful field is `--missing-content`: an _array_ of specific pieces of content you expected to find but didn't. Use one entry per missing topic. Bad/partial feedback with detailed `--missing-content` is just as valuable as good feedback.
-
-**Opt out:** `export FIRECRAWL_NO_SEARCH_FEEDBACK=1` makes the CLI skip every feedback call silently. Respect that flag — do not try to work around it. See [firecrawl-search](../firecrawl-search/SKILL.md) for the full pattern.
-
 ## Endpoint job feedback
 
-For non-search endpoint jobs, use `firecrawl feedback <endpoint> <jobId>` to send concise job-level feedback through `/v2/feedback`. Supported endpoints are `search`, `scrape`, `parse`, and `map`.
+For endpoint jobs, use `firecrawl feedback <endpoint> <jobId>` to send concise job-level feedback through `/v2/feedback`. Supported endpoints are `scrape`, `parse`, and `map`.
 
 ```bash
 firecrawl feedback scrape "$SCRAPE_ID" \
