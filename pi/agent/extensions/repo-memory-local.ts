@@ -1,5 +1,4 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { complete } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -278,14 +277,10 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
     if (!text) return { status: "empty" };
     if (!ctx.model) return { status: "no-model" };
 
-    const auth = await ctx.modelRegistry.getApiKeyAndHeaders(ctx.model);
-    if (!auth.ok || !auth.apiKey) {
-      return { status: "no-auth", error: auth.error ?? "API key not available" };
-    }
-
-    const response = await complete(
-      ctx.model,
-      {
+    // modelRegistry resolves auth and also sees providers added by extensions
+    // (pi-ai/compat's complete() cannot, e.g. claude-code-stream-json).
+    const response = await ctx.modelRegistry
+      .streamSimple(ctx.model, {
         systemPrompt: REVIEW_SYSTEM,
         messages: [
           {
@@ -294,9 +289,11 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
             timestamp: Date.now(),
           },
         ],
-      },
-      { apiKey: auth.apiKey, headers: auth.headers, env: auth.env },
-    );
+      })
+      .result();
+    if (response.stopReason === "error" || response.stopReason === "aborted") {
+      return { status: "no-auth", error: response.errorMessage ?? "Model call failed" };
+    }
 
     const curated = response.content
       .filter((c) => c.type === "text")
