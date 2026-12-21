@@ -42,3 +42,6 @@ pi/agent/npm/
 
 # Pi local model store
 pi/agent/models-store.json
+
+# Claude が自動同期するスキル（再配布できないものを含む）
+claude/skills/synced/
