@@ -42,12 +42,9 @@ const savedMemoryText = (curated) =>
 
 const defaultCurated = "## general\n- consolidated note\n";
 
-/** @param {string} homeDir @param {{ complete?: Function; unlink?: Function; writeFile?: Function }} [hooks] */
+/** @param {string} homeDir @param {{ unlink?: Function; writeFile?: Function }} [hooks] */
 const loadExtension = async (homeDir, hooks = {}) => {
   const context = vm.createContext({ console, process, Buffer });
-  const complete = hooks.complete ??
-    (() =>
-      Promise.resolve({ content: [{ type: "text", text: defaultCurated }] }));
   const unlink = hooks.unlink ?? realFsPromises.unlink.bind(realFsPromises);
   const writeFileHook = hooks.writeFile ??
     realFsPromises.writeFile.bind(realFsPromises);
@@ -69,7 +66,6 @@ const loadExtension = async (homeDir, hooks = {}) => {
     },
     "node:os": { homedir: () => homeDir },
     "node:path": { basename, join },
-    "@earendil-works/pi-ai/compat": { complete },
     typebox: { Type },
   };
 
@@ -128,18 +124,19 @@ const wirePi = (extension, repoDir) => {
   };
 };
 
+// The default model reply; tests pass `complete` to return a different assistant message.
+const defaultComplete = () =>
+  Promise.resolve({ content: [{ type: "text", text: defaultCurated }] });
+
+/** Mirrors ctx.modelRegistry.streamSimple(): returns a stream whose result() is the message. */
+const registryFor = (complete = defaultComplete) => ({
+  streamSimple: () => ({ result: () => complete() }),
+});
+
 const baseCtx = (overrides = {}) => ({
   hasUI: false,
   model: { id: "test-model" },
-  modelRegistry: {
-    getApiKeyAndHeaders: () =>
-      Promise.resolve({
-        ok: true,
-        apiKey: "test-key",
-        headers: {},
-        env: {},
-      }),
-  },
+  modelRegistry: registryFor(),
   ui: { notify() {}, confirm: () => Promise.resolve(true) },
   ...overrides,
 });
@@ -188,12 +185,14 @@ const setup = async (opts = {}) => {
 
   const pi = wirePi(await loadExtension(home, hooks), repo);
   await pi.sessionStart();
+  const modelRegistry = registryFor(hooks.complete);
 
   const notifications = [];
   const uiCtx = (extra = {}) => {
     const { ui: extraUi, ...rest } = extra;
     return baseCtx({
       hasUI: true,
+      modelRegistry,
       ui: {
         notify: (message, level = "info") =>
           notifications.push({ message, level }),
@@ -203,15 +202,16 @@ const setup = async (opts = {}) => {
       ...rest,
     });
   };
+  const ctx = (extra = {}) => baseCtx({ modelRegistry, ...extra });
 
-  return { root, memoryPath, pi, notifications, uiCtx };
+  return { root, memoryPath, pi, notifications, uiCtx, ctx };
 };
 
 test("review_memory success removes backup, updates memory and index", async (t) => {
   const original =
     "- 2020-01-01T00:00:00.000Z [t] first note\n- 2020-01-01T00:00:00.000Z [t] second note\n";
   const curated = "## general\n- consolidated note\n";
-  const { root, memoryPath, pi } = await setup({
+  const { root, memoryPath, pi, ctx } = await setup({
     memory: original,
     hooks: {
       complete: () =>
@@ -221,7 +221,7 @@ test("review_memory success removes backup, updates memory and index", async (t)
   t.after(() => rm(root, { recursive: true, force: true }));
 
   assert.match(await pi.indexPrompt(), /2 notes saved/);
-  const text = (await review(pi)).content[0].text;
+  const text = (await review(pi, ctx())).content[0].text;
   assert.match(text, /2 → 1 notes/);
   assert.match(text, /Temporary \.bak backup removed after successful save\./);
   assert.doesNotMatch(text, /backup was kept|Failed/i);
@@ -230,9 +230,35 @@ test("review_memory success removes backup, updates memory and index", async (t)
   assert.match(await pi.indexPrompt(), /1 notes saved/);
 });
 
+test("review_memory calls the active model through ctx.modelRegistry", async (t) => {
+  // pi-ai/compat cannot see providers added by extensions (e.g. claude-code-stream-json),
+  // so the call must go through the registry with the active model.
+  const calls = [];
+  const { root, memoryPath, pi } = await setup({ memory: "- first note\n- second note\n" });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const model = { id: "extension-model", api: "claude-code-stream-json" };
+  const ctx = baseCtx({
+    model,
+    modelRegistry: {
+      streamSimple: (calledModel, context) => {
+        calls.push({ calledModel, context });
+        return { result: () => Promise.resolve({ content: [{ type: "text", text: "## general\n- one\n" }] }) };
+      },
+    },
+  });
+
+  const text = (await review(pi, ctx)).content[0].text;
+
+  assert.match(text, /2 → 1 notes/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].calledModel, model);
+  assert.match(calls[0].context.messages[0].content[0].text, /first note/);
+  assert.equal(await readFile(memoryPath, "utf8"), "## general\n- one\n");
+});
+
 test("remember skips duplicate after review_memory consolidation", async (t) => {
   const curated = "## testing\n- Use Bun for tests.\n";
-  const { root, memoryPath, pi } = await setup({
+  const { root, memoryPath, pi, ctx } = await setup({
     memory: "- 2020-01-01T00:00:00.000Z [testing] Use Bun for tests.\n",
     hooks: {
       complete: () => Promise.resolve({ content: [{ type: "text", text: curated }] }),
@@ -240,7 +266,7 @@ test("remember skips duplicate after review_memory consolidation", async (t) => 
   });
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  await review(pi);
+  await review(pi, ctx());
   const consolidated = await readFile(memoryPath, "utf8");
   const result = await pi.tools.get("remember").execute(
     "",
@@ -311,25 +337,25 @@ test("repo-memory-review command success removes backup after confirm", async (t
   );
 });
 
-const runConsolidation = async (pi, via, { uiCtx }) => {
+const runConsolidation = async (pi, via, { uiCtx, ctx }) => {
   if (via === "tool") {
-    return { kind: "tool", result: await review(pi) };
+    return { kind: "tool", result: await review(pi, ctx()) };
   }
   const notifications = [];
-  const ctx = uiCtx({
+  const commandCtx = uiCtx({
     ui: {
       notify: (message, level = "info") =>
         notifications.push({ message, level }),
     },
   });
-  await pi.commands.get("repo-memory-review").handler("", ctx);
+  await pi.commands.get("repo-memory-review").handler("", commandCtx);
   return { kind: "command", notifications };
 };
 
 for (const via of ["tool", "command"]) {
   test(`${via}: save failure keeps backup bytes and leaves memory and index unchanged`, async (t) => {
     const original = "- 2020-01-01T00:00:00.000Z note one\n";
-    const { root, memoryPath, pi, uiCtx } = await setup({
+    const { root, memoryPath, pi, uiCtx, ctx } = await setup({
       memory: original,
       failMemoryWrite: true,
       hooks: {
@@ -342,7 +368,7 @@ for (const via of ["tool", "command"]) {
     t.after(() => rm(root, { recursive: true, force: true }));
 
     const indexBefore = await pi.indexPrompt();
-    const outcome = await runConsolidation(pi, via, { uiCtx });
+    const outcome = await runConsolidation(pi, via, { uiCtx, ctx });
 
     if (via === "tool") {
       assert.match(
@@ -378,7 +404,7 @@ for (const via of ["tool", "command"]) {
 test("no-output and cancellation leave memory and preexisting backup unchanged", async (t) => {
   const original = "- 2020-01-01T00:00:00.000Z keep me\n";
   const sentinel = "PREEXISTING_BACKUP_SENTINEL\n";
-  const { root, memoryPath, pi } = await setup({
+  const { root, memoryPath, pi, ctx } = await setup({
     memory: original,
     backup: sentinel,
     hooks: { complete: () => Promise.resolve({ content: [] }) },
@@ -386,7 +412,7 @@ test("no-output and cancellation leave memory and preexisting backup unchanged",
   t.after(() => rm(root, { recursive: true, force: true }));
 
   assert.match(
-    (await review(pi)).content[0].text,
+    (await review(pi, ctx())).content[0].text,
     /Consolidation produced no output; memory left unchanged\./,
   );
   assert.equal(await readFile(memoryPath, "utf8"), original);
@@ -421,12 +447,11 @@ for (
       /No model selected; cannot consolidate repo memory\./,
     ],
     [
-      "no auth",
+      "model call fails",
       {
-        modelRegistry: {
-          getApiKeyAndHeaders: () =>
-            Promise.resolve({ ok: false, error: "missing key" }),
-        },
+        modelRegistry: registryFor(() =>
+          Promise.resolve({ content: [], stopReason: "error", errorMessage: "missing key" })
+        ),
       },
       /Cannot consolidate repo memory: missing key/,
     ],
@@ -460,7 +485,7 @@ test("review_memory with UI warns when backup cleanup fails", async (t) => {
   const original = "- first note\n- second note\n";
   const curated = "## general\n- consolidated\n";
   const realUnlink = realFsPromises.unlink.bind(realFsPromises);
-  const { root, memoryPath, pi, uiCtx } = await setup({
+  const { root, memoryPath, pi, uiCtx, ctx } = await setup({
     memory: original,
     hooks: {
       complete: () =>
@@ -505,7 +530,7 @@ for (
     const original = "- first note\n- second note\n";
     const curated = "## general\n- consolidated\n";
     const realUnlink = realFsPromises.unlink.bind(realFsPromises);
-    const { root, memoryPath, pi, uiCtx } = await setup({
+    const { root, memoryPath, pi, uiCtx, ctx } = await setup({
       memory: original,
       hooks: {
         complete: () =>
@@ -515,7 +540,7 @@ for (
     });
     t.after(() => rm(root, { recursive: true, force: true }));
 
-    const outcome = await runConsolidation(pi, via, { uiCtx });
+    const outcome = await runConsolidation(pi, via, { uiCtx, ctx });
     assert.equal(await readFile(memoryPath, "utf8"), savedMemoryText(curated));
     assert.match(await pi.indexPrompt(), /1 notes saved/);
 
