@@ -15,12 +15,15 @@ test("pickLatest compares versions numerically and skips variants and other prov
     model("gpt-astra-latest"),
     model("gpt-6.1-sol"),
     model("gpt-6.2-sol"),
+    model("gpt-5.6-terra"),
+    model("gpt-6.1-terra"),
     model("gpt-6-luna"),
   ];
   assertEquals(pickLatest("astra", models), model("gpt-6.10-astra"));
   assertEquals(pickLatest("luna", models), model("gpt-6-luna"));
   assertEquals(pickLatest("sol", models), model("gpt-6.2-sol"));
-  assertEquals(pickLatest("terra", models), undefined);
+  assertEquals(pickLatest("terra", models), model("gpt-6.1-terra"));
+  assertEquals(pickLatest("nova", models), undefined);
 });
 
 test("registers latest virtual models that route with the requested thinking level", () => {
@@ -29,6 +32,7 @@ test("registers latest virtual models that route with the requested thinking lev
   assertEquals(registered.map((m) => m.id), [
     "gpt-astra-latest",
     "gpt-sol-latest",
+    "gpt-terra-latest",
     "gpt-luna-latest",
   ]);
 

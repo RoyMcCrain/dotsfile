@@ -4,8 +4,13 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 // installed `gpt-<major>[.<minor>]-<family>`. Codex CLI is not covered: its
 // ChatGPT-account catalog lags behind the API and rejects newer ids.
 const PROVIDER = "openai";
-const FAMILIES = ["astra", "sol", "luna"] as const;
-const CONTEXT_WINDOWS = { astra: 500_000, sol: 500_000, luna: 272_000 };
+const FAMILIES = ["astra", "sol", "terra", "luna"] as const;
+const CONTEXT_WINDOWS = {
+  astra: 500_000,
+  sol: 500_000,
+  terra: 272_000,
+  luna: 272_000,
+};
 const THINKING_LEVELS = [
   "off",
   "minimal",

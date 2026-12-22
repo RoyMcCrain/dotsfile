@@ -162,8 +162,8 @@ L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
 Claude roles use the virtual `claude-code/claude-{fable,opus,sonnet,haiku}-latest`
 models from `extensions/claude-latest.ts`, which route each request to the newest
 installed `claude-<family>-<major>[-<minor>]`; new releases need no catalog bump.
-OpenAI roles do the same through `openai/gpt-{astra,sol,luna}-latest` and
-`extensions/openai-latest.ts` (no role uses Sol yet). `codex.default` stays pinned because Codex CLI with
+OpenAI roles do the same through `openai/gpt-{astra,sol,terra,luna}-latest` and
+`extensions/openai-latest.ts` (no role uses Sol or Terra yet). `codex.default` stays pinned because Codex CLI with
 a ChatGPT account rejects newer API-only models.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).
 Each reviewer retries once after failure or timeout.
