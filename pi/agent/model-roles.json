@@ -22,8 +22,8 @@
       "label": "GPT-6 Luna High"
     },
     "impl.haiku": {
-      "pi": "claude-code/claude-haiku-5-5:high",
-      "label": "Claude Haiku 5.5 High"
+      "pi": "claude-code/claude-haiku-latest:high",
+      "label": "Claude Haiku (latest) High"
     },
     "impl.luna": {
       "pi": "openai/gpt-6-luna:high",
@@ -56,7 +56,7 @@
         "pi": "openai/gpt-6.3-astra:xhigh"
       },
       {
-        "pi": "claude-code/claude-sonnet-5-5:high"
+        "pi": "claude-code/claude-sonnet-latest:high"
       }
     ],
     "2": [

@@ -190,7 +190,7 @@ EOF
 main() {
 	local role='' prompt='' cwd='' prompt_path resolved_model='' source_config impl_bin status=0 usage_snapshot
 	local share_with_meta=false files_input=''
-	local haiku_model='' luna_model='' selected_role claude_code_extension=''
+	local haiku_model='' luna_model='' selected_role claude_code_extension='' claude_latest_extension=''
 	local oss_extension=''
 	local -a pi_command
 	local cwd_explicit=false runs_dir='' runs_dir_resolved='' runs_dir_explicit=false
@@ -338,6 +338,10 @@ main() {
 	if [[ "$resolved_model" == claude-code/* ]]; then
 		claude_code_extension=$(abs_path "$invocation_pwd" "${PI_CLAUDE_CODE_EXTENSION:-$source_config/git/github.com/earendil-works/pi-claude-code}")
 		[[ -d "$claude_code_extension" ]] || die "pi-claude-code extension not found: $claude_code_extension (run: pi update --extensions)"
+		if [[ "$resolved_model" =~ ^claude-code/claude-[a-z]+-latest(:[^:]+)?$ ]]; then
+			claude_latest_extension="$source_config/extensions/claude-latest.ts"
+			[[ -f "$claude_latest_extension" ]] || die "claude-latest extension not found: $claude_latest_extension"
+		fi
 	fi
 
 	if [[ -z "$temp_config_dir" ]]; then
@@ -360,6 +364,8 @@ main() {
 	fi
 	if [[ "$resolved_model" == claude-code/* ]]; then
 		pi_command+=(-e "$claude_code_extension")
+		# Virtual *-latest models route to the newest physical model.
+		[[ -z "$claude_latest_extension" ]] || pi_command+=(-e "$claude_latest_extension")
 		export PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS=0
 	fi
 	if [[ "$role" == impl.muse ]]; then

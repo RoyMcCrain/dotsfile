@@ -69,7 +69,7 @@ bash "$HOME/.agents/skills/impl/scripts/run_impl.sh" --role impl.muse --share-wi
 - 照会先の失敗は unavailable として扱うが、collector 自体の実行異常や不正な snapshot はインストール・プログラム異常を隠さず停止する
 - Catalog の `impl.default` resolver は後方互換のため単一 Luna model を返す。ランナーのみ quota-aware policy を適用し、候補はそれぞれ `impl.haiku` / `impl.luna` resolver で解決・検証する
 - モデル ID は skill / runner に書かない。変更はカタログの `.pi` のみ（`resolve-model.sh --list` / `resolve-model.sh impl.haiku` / `resolve-model.sh impl.luna` / `resolve-model.sh impl.muse` で確認）
-- 毎回 **新規** 非対話 Pi（`--no-session --no-skills --no-prompt-templates --no-context-files --no-extensions --no-mcp`）。親の settings / packages / SYSTEM.md / 拡張は読まない。Haiku が選ばれた場合のみ、Claude subscription provider のため、インストール済み・pin 済み `pi-claude-code` package だけを明示ロードする（`PI_CLAUDE_CODE_EXTENSION` または agent config の package path）。`impl.muse` では承認ファイルを制限する拡張だけを明示ロードする。それ以外の拡張 discovery は無効のまま。
+- 毎回 **新規** 非対話 Pi（`--no-session --no-skills --no-prompt-templates --no-context-files --no-extensions --no-mcp`）。親の settings / packages / SYSTEM.md / 拡張は読まない。Haiku が選ばれた場合のみ、Claude subscription provider のため、インストール済み・pin 済み `pi-claude-code` package だけを明示ロードする（`PI_CLAUDE_CODE_EXTENSION` または agent config の package path）。モデルが `claude-*-latest` のときは、最新版へ振り分ける `extensions/claude-latest.ts` も明示ロードする。`impl.muse` では承認ファイルを制限する拡張だけを明示ロードする。それ以外の拡張 discovery は無効のまま。
 - **隔離はサンドボックスではない**（Bun は Deno の `--allow-*` 相当の権限制限を提供しない。`--cwd` は作業ルートの指定にすぎない）。プロンプトで触るファイルを絞る
 - Haiku は Claude Code CLI 経由で Claude subscription を使う。quota credential / usage と Codex quota は読み取り専用で照会し、秘密情報・snapshot は保存しない。usage-credit opt-in は子プロセスで無効化するが、これは最初の要求に料金が発生しない保証ではない
 - OpenAI Codex 系 provider の認証: `pi auth check --provider openai-codex --json`（**資格情報の内容は出力しない**）

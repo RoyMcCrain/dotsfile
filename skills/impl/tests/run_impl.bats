@@ -419,6 +419,24 @@ set_haiku_model() {
 	cd "$initial_pwd" || exit 1
 }
 
+@test "run_impl: Claude latest model also loads claude-latest and stops when it is missing" {
+	local package="$TEST_ROOT/claude-extension" latest
+	mkdir -p "$package" "$TEST_ROOT/agent/extensions"
+	latest="$(cd "$TEST_ROOT/agent" && pwd -P)/extensions/claude-latest.ts"
+	export PI_CLAUDE_CODE_EXTENSION="$package"
+	set_haiku_model "claude-code/claude-haiku-latest:high"
+	run "$RUNNER" --prompt "$PROMPT" --role impl.haiku
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"claude-latest extension not found"* ]]
+	[ ! -f "$ARGS_LOG" ]
+
+	: >"$latest"
+	run "$RUNNER" --prompt "$PROMPT" --role impl.haiku
+	[ "$status" -eq 0 ]
+	args_has_prefix_pair -e "$latest"
+	jq -e '[.[] | select(. == "-e")] | length == 2' "$ARGS_LOG" >/dev/null
+}
+
 @test "run_impl: non-Claude role never loads extension even with invalid override" {
 	export PI_CLAUDE_CODE_EXTENSION="$TEST_ROOT/missing-extension"
 	run "$RUNNER" --prompt "$PROMPT" --role impl.luna

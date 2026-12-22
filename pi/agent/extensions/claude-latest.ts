@@ -2,9 +2,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 // Virtual `claude-code/claude-<family>-latest` models route each request to the
 // newest installed `claude-<family>-<major>[-<minor>]`, so the catalog never
-// needs a bump when Claude Code ships a new Fable or Opus.
+// needs a bump when Claude Code ships a new version.
 const PROVIDER = "claude-code";
-const FAMILIES = ["fable", "opus"] as const;
+const FAMILIES = ["fable", "opus", "sonnet", "haiku"] as const;
 const THINKING_LEVELS = [
   "off",
   "minimal",

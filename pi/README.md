@@ -159,7 +159,7 @@ To move to a new model version, update `model-roles.json` (role model IDs,
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
 (`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Sonnet :high;
 L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
-Claude Fable/Opus roles use the virtual `claude-code/claude-{fable,opus}-latest`
+Claude roles use the virtual `claude-code/claude-{fable,opus,sonnet,haiku}-latest`
 models from `extensions/claude-latest.ts`, which route each request to the newest
 installed `claude-<family>-<major>[-<minor>]`; new releases need no catalog bump.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).

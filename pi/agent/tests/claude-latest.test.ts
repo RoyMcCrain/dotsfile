@@ -29,10 +29,15 @@ test("pickLatest compares versions numerically within the claude-code provider",
   assertEquals(pickLatest("sonnet", models), undefined);
 });
 
-test("registers fable and opus latest virtual models that route with the requested thinking level", () => {
+test("registers latest virtual models that route with the requested thinking level", () => {
   const registered: Array<{ id: string; route: Function }> = [];
   claudeLatest({ registerVirtualModel: (m: never) => registered.push(m) } as never);
-  assertEquals(registered.map((m) => m.id), ["claude-fable-latest", "claude-opus-latest"]);
+  assertEquals(registered.map((m) => m.id), [
+    "claude-fable-latest",
+    "claude-opus-latest",
+    "claude-sonnet-latest",
+    "claude-haiku-latest",
+  ]);
 
   const ctx = {
     modelRegistry: {

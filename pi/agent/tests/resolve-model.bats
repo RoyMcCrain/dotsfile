@@ -865,7 +865,7 @@ EOF
 	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
 	run "$RESOLVER" impl.haiku
 	[ "$status" -eq 0 ]
-	[ "$output" = "claude-code/claude-haiku-5-5:high" ]
+	[ "$output" = "claude-code/claude-haiku-latest:high" ]
 }
 
 @test "production catalog resolves impl.luna for Pi" {
@@ -905,9 +905,9 @@ EOF
 			claude="${claude%%$'	'*}"
 			case "$level" in
 			1)
-				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-5-5:high" ]
+				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-latest:high" ]
 				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:xhigh\t600\t600')" ]
-				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-5-5:high\t600\t600')" ]
+				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-latest:high\t600\t600')" ]
 				;;
 			2)
 				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-fable-latest:max" ]

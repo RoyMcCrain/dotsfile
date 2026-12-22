@@ -175,7 +175,7 @@ build_pi_command() {
 	# exactly that extension; --no-extensions still blocks everything else.
 	if [[ "$model" == claude-code/* ]]; then
 		review_cmd+=(-e "$claude_code_extension")
-		# Virtual *-latest models route to the newest physical Fable/Opus.
+		# Virtual *-latest models route to the newest physical model.
 		if [[ -n "$claude_latest_extension" ]]; then
 			review_cmd+=(-e "$claude_latest_extension")
 		fi
