@@ -1,5 +1,5 @@
 {
-  "description": "Single source of truth for model IDs. parallel-review selects offline review tiers (1..2; unspecified/auto means L1), each with exactly two Pi reviewers in Codex then Claude order. Tier attempt budgets live in reviewTimeouts. Claude and OpenAI handle normal review and implementation; Grok is reserved for research. The `impl.muse` role is a separate Meta Contributor route for the impl skill: the runner selects it automatically only when --role is omitted during an active Meta Muse Wonder/Spark Pi model (external sharing still needs explicit approval), and it is never a fallback. Roles name one model per consumer: .pi for Pi headless, .agy for Antigravity CLI (resolve with --field agy), .cursor for Cursor Agent CLI (resolve with --field cursor), .id for other tools such as Codex. Claude ids written as provider/<family>-latest resolve at runtime to the newest <family>-X[-Y] listed by `pi --list-models`.",
+  "description": "Single source of truth for model IDs. parallel-review selects offline review tiers (1..2; unspecified/auto means L1), each with exactly two Pi reviewers in Codex then Claude order. Tier attempt budgets live in reviewTimeouts. Claude and OpenAI handle normal review and implementation; Grok is reserved for research, with a lightweight agy model (research.agy) for URL-candidate search. The `impl.muse` role is a separate Meta Contributor route for the impl skill: the runner selects it automatically only when --role is omitted during an active Meta Muse Wonder/Spark Pi model (external sharing still needs explicit approval), and it is never a fallback. Roles name one model per consumer: .pi for Pi headless, .agy for Antigravity CLI (resolve with --field agy), .cursor for Cursor Agent CLI (resolve with --field cursor), .id for other tools such as Codex.",
   "roles": {
     "review.codex": {
       "pi": "openai/gpt-6.3-astra:high",
@@ -37,6 +37,10 @@
       "pi": "xai/grok-4.7",
       "label": "Grok 4.7 (X Search research)"
     },
+    "research.agy": {
+      "agy": "gemini-4-hydrogen-low",
+      "label": "Gemini Hydrogen Low (agy URL-candidate search)"
+    },
     "codex.default": {
       "id": "gpt-6-astra",
       "label": "Codex GPT-6 Astra"
@@ -60,7 +64,7 @@
         "pi": "openai/gpt-6.3-astra:max"
       },
       {
-        "pi": "claude-code/claude-opus-latest:max"
+        "pi": "claude-code/claude-fable-latest:max"
       }
     ]
   }

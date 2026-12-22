@@ -12,37 +12,6 @@ const parseRef = (value: string): ModelRef => {
 const CODEX_ROLE = parseRef(catalog.roles["interactive.codex"].pi);
 const CLAUDE_ROLE = parseRef(catalog.roles["interactive.claude"].pi);
 
-// "5-5" -> 1011. Minor stays below 100 so major always wins, and the last bit
-// prefers "6-0" over "6" like `sort -V` in resolve-model.sh. At most 3 major
-// digits keeps dated snapshots out.
-const versionKey = (id: string, prefix: string) => {
-  if (!id.startsWith(prefix)) return undefined;
-  const match = id.slice(prefix.length).match(/^(\d{1,3})(?:-(\d{1,2}))?$/);
-  if (!match) return undefined;
-  const minor = match[2] === undefined ? 0 : 1;
-  return (Number(match[1]) * 100 + Number(match[2] ?? 0)) * 2 + minor;
-};
-
-// Mirrors resolve-model.sh: "claude-code/<family>-latest" picks the newest
-// registered "<family>-X[-Y]". Other providers keep real "-latest" ids.
-export const resolveLatest = (
-  ref: ModelRef,
-  models: readonly ModelRef[],
-): ModelRef | undefined => {
-  if (ref.provider !== "claude-code" || !ref.id.endsWith("-latest")) {
-    return ref;
-  }
-  const prefix = ref.id.slice(0, -"latest".length);
-  const ranked = models
-    .filter((model) => model.provider === ref.provider)
-    .flatMap((model) => {
-      const key = versionKey(model.id, prefix);
-      return key === undefined ? [] : [{ model, key }];
-    })
-    .sort((a, b) => b.key - a.key);
-  return ranked[0]?.model;
-};
-
 const SESSION_FLAGS = [
   "--continue",
   "-c",

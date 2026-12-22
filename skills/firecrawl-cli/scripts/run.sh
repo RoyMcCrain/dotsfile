@@ -1,5 +1,32 @@
 #!/usr/bin/env bash
 
+firecrawl_subcommand() {
+	while [[ "$#" -gt 0 ]]; do
+		case "$1" in
+		-k | --api-key | --api-url)
+			shift
+			[[ "$#" -gt 0 ]] || return 0
+			shift
+			;;
+		-*)
+			shift
+			;;
+		*)
+			printf '%s\n' "$1"
+			return 0
+			;;
+		esac
+	done
+}
+
+subcommand="$(firecrawl_subcommand "$@")"
+case "$subcommand" in
+search | search-feedback)
+	printf '%s\n' 'firecrawl-cli: Firecrawl search is disabled; use grok-search for Web search' >&2
+	exit 2
+	;;
+esac
+
 if [[ -z "${FIRECRAWL_ENV_ID:-}" ]]; then
 	exec firecrawl "$@"
 fi

@@ -87,7 +87,7 @@ Resuming a session restores its previously selected model.
 A fresh interactive start uses the `settings.json` bootstrap (the
 `interactive.codex` role). After the startup refresh, `codex-usage.ts` compares
 only the remaining **weekly (7d)** percentages. It switches to
-`interactive.claude` (newest registered Claude Opus) if Claude has more left. A missing
+`interactive.claude` (latest Claude Opus) if Claude has more left. A missing
 weekly window counts as unknown; the 5h window is never used. A positive
 balance beats unknown, and unknown beats zero. Ties and two unknowns keep
 Astra 6.3. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
@@ -145,31 +145,23 @@ Saved review history and audit results are left untouched.
 
 Current roles are `review.codex`, `review.claude`, `interactive.codex`,
 `interactive.claude`, `impl.default`, `impl.haiku`, `impl.luna`, `impl.muse`,
-`research.xai`, and `codex.default`. `interactive.*` drives only the TUI startup
+`research.xai`, `research.agy`, and `codex.default`. `interactive.*` drives only the TUI startup
 choice above; the thinking suffix is omitted so Pi's own thinking setting applies. Claude and OpenAI
-handle default implementation and review; Grok is reserved for research.
+handle default implementation and review; Grok is reserved for research (plus the lightweight `research.agy` agy model for URL-candidate search).
 `impl.muse` uses Meta Muse Spark 1.3 Contributor with explicit sharing approval.
 These roles do not restrict Pi's built-in interactive model catalog or delete
 credentials. Removed skills/extensions require Pi `/reload` or restart to
 disappear from an existing session.
 
-Claude roles (`review.claude`, `interactive.claude`, `impl.haiku`, and the
-Claude `reviewLevels` rows) use `claude-code/<family>-latest[:effort]`
-(any family works, e.g. `claude-fable-latest`). The resolver and the TUI startup choice
-replace it with the newest `<family>-X[-Y]` that `pi --list-models` reports
-(X has at most 3 digits, so dated snapshots are ignored), so new
-Opus/Sonnet/Haiku/Fable releases are used without editing the catalog.
-Resolution fails if `pi --list-models` fails or lists no model of the family.
-Only `claude-code/` ids are expanded; the current-model review row and other
-providers' `-latest` ids are passed through. Pin a role by writing an exact id
-instead.
-
-To move to a new non-Claude model version, update `model-roles.json` (role model IDs,
+To move to a new model version, update `model-roles.json` (role model IDs,
 `reviewLevels` tier models, and role labels). Skills pick it up immediately because
 `run_pi_review.sh --role ROLE` resolves Pi models through the same catalog.
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
 (`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Sonnet :high;
-L2 uses Astra :max + Opus :max. Catalog is the sole source of exact model IDs.
+L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
+Claude roles use the virtual `claude-code/claude-{fable,opus,sonnet,haiku}-latest`
+models from `extensions/claude-latest.ts`, which route each request to the newest
+installed `claude-<family>-<major>[-<minor>]`; new releases need no catalog bump.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).
 Each reviewer retries once after failure or timeout.
 
@@ -687,11 +679,11 @@ exposure is controlled by which runtime directory links the skill.
 | Skill | Invoke | Notes |
 | ----- | ------ | ----- |
 | `ax` | `/skill:ax` | Simple known public official raw-Markdown fetch only; classify cross-research first, validate response, Firecrawl fallback |
-| `grok-search` | `/skill:grok-search` | Ordinary Web search/discovery with Grok `web_search`; canonical source: `skills/grok-search` |
+| `grok-search` | `/skill:grok-search` | Ordinary Web search/discovery with Grok `web_search`; agy URL-candidate search supplements/falls back; canonical source: `skills/grok-search` |
 | `firecrawl` | `/skill:firecrawl` | Official-page/body verification, gaps, JS, scrape/crawl, multi-page; source dir: `skills/firecrawl-cli` |
 | `firecrawl-agent` | `/skill:firecrawl-agent` | structured extraction |
-| `cross-research` | `/skill:cross-research` | Grok Web Search lead + targeted Firecrawl + agy 並列検証 |
-| `antigravity-research` | `/skill:antigravity-research` | agy のみ（未検証サマリ） |
+| `cross-research` | `/skill:cross-research` | Grok Web Search lead + agy URL-candidate search + targeted Firecrawl 並列検証 |
+| `antigravity-research` | `/skill:antigravity-research` | agy のみ（未検証サマリ、URL 候補検索の補完・フォールバック） |
 
 **cmux** (20 skills): `cmux`, `cmux-architecture`, … — all under `skills/`
 and auto-discovered by `list_shared_agent_skills.sh`.

@@ -32,14 +32,10 @@ const claudeRow: UsageRow = {
 };
 
 // IDs come from the production catalog and settings so the fixture follows renames.
-const [opusProvider] = catalog.roles["interactive.claude"].pi.split("/");
-// The catalog asks for the newest Opus, so the registry offers older ones too.
-const opus = { provider: opusProvider, id: "claude-opus-5-10" };
-const registeredModels = [
-  { provider: opusProvider, id: "claude-opus-5-6" },
-  opus,
-  { provider: opusProvider, id: "claude-opus-4-8" },
-];
+const [opusProvider, ...opusId] = catalog.roles["interactive.claude"].pi.split(
+  "/",
+);
+const opus = { provider: opusProvider, id: opusId.join("/") };
 const bootstrap = {
   provider: settings.defaultProvider,
   id: settings.defaultModel,
@@ -123,7 +119,6 @@ const createFakePi = (
     sessionManager: { getEntries: () => entries },
     modelRegistry: {
       isUsingOAuth: () => false,
-      getAll: () => registeredModels,
       find: (provider: string, id: string) =>
         options.unregistered ? undefined : { provider, id },
     },

@@ -34,6 +34,7 @@ EOF
 	printf '{"synthetic":true}\n' >"$REPO/devbox/devbox.json"
 	printf 'synthetic flake\n' >"$REPO/devbox/runtime-packages/flake.nix"
 	printf '{"synthetic":true}\n' >"$REPO/devbox/runtime-packages/flake.lock"
+	printf '{"synthetic":"versions"}\n' >"$REPO/devbox/runtime-packages/versions.json"
 	mkdir -p "$REPO/pi/agent"
 	printf '{"synthetic":true}\n' >"$REPO/pi/agent/model-roles.json"
 	mkdir -p "$REPO/claude/commands" "$REPO/antigravity/skills/context-loader" "$REPO/codex/hooks" "$REPO/codex/skills" "$REPO/pi/agent/extensions" "$REPO/pi/agent/lib"
@@ -281,15 +282,17 @@ EOF
 	printf 'synthetic op.exe\n' >"$op_exe"
 	mkdir -p "$REPO/scripts/wsl"
 	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
+	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/gh"
 	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
 	[ "$status" -eq 0 ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op.exe")" = "$op_exe" ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op")" = "$(realpath "$REPO")/scripts/wsl/op" ]
+	[ "$(readlink "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = "$(realpath "$REPO")/scripts/wsl/gh" ]
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search; do
 		[[ $name == large-diff-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.agents/skills/$name"
 		[[ $name == cursor-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.codex/skills/$name"
 	done
@@ -308,7 +311,7 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/fugu")" = "$TEST_ROOT/foreign" ]
 	[ "$(cat "$HOME_FIXTURE/.agents/skills/large-diff-review/data")" = 'agent data' ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/cursor-review/data")" = 'codex data' ]
-	for name in grok-review fugu-review muse-review add-key sync-key; do
+	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search; do
 		[ ! -e "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -L "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -e "$HOME_FIXTURE/.codex/skills/$name" ]
@@ -362,6 +365,7 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.claude/commands")" = "$(realpath "$REPO")/claude/commands" ]
 	[ ! -e "$REPO/claude/commands/commands" ]
 	cmp "$REPO/devbox/runtime-packages/flake.nix" "$HOME_FIXTURE/.local/share/devbox/global/default/runtime-packages/flake.nix"
+	cmp "$REPO/devbox/runtime-packages/versions.json" "$HOME_FIXTURE/.local/share/devbox/global/default/runtime-packages/versions.json"
 }
 
 @test 'Hunk profile link is created before install and resolves after profile appears' {

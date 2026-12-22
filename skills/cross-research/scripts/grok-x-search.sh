@@ -80,6 +80,8 @@ parse_args() {
 	[[ -n "$output" ]] || die "missing required argument: --output"
 }
 
+# curl, not ax: the bearer token goes in via `--config -` (stdin) so it never
+# appears in process argv. ax only accepts headers as `-H` arguments.
 fetch_response() {
 	local token="$1"
 	local payload="$2"

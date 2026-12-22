@@ -21,7 +21,7 @@
     "lua-language-server@latest",
     "neovim@latest",
     "yq@latest",
-    "nodejs@26",
+    "path:./runtime-packages#nodejs",
     "path:./runtime-packages#deno",
     "path:./runtime-packages#bun",
     "path:./runtime-packages#temurin-bin-21",
