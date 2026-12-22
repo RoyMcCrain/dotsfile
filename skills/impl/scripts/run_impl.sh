@@ -185,6 +185,11 @@ EOF
 			ln -s "$original" "$target/$name"
 		fi
 	done
+	# The offline child cannot discover models, so *-latest needs this catalog.
+	# Copy it because Pi may rewrite the file.
+	if [[ "$role" != impl.muse && -f "$source/models-store.json" ]]; then
+		cp -- "$source/models-store.json" "$target/models-store.json"
+	fi
 }
 
 main() {

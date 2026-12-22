@@ -170,6 +170,12 @@ export const findByteIndex = (buf: Uint8Array, byte: number) => {
   return -1;
 };
 
+const AGENT_END_PREFIX = new TextEncoder().encode('{"type":"agent_end",');
+
+/** agent_end repeats the whole transcript, so long runs exceed the line limit; its content is unused. */
+export const isAgentEndLine = (line: Uint8Array) =>
+  AGENT_END_PREFIX.every((byte, index) => line[index] === byte);
+
 export function splitJsonlByteFrames(
   chunk: Uint8Array,
   carryIn: Uint8Array,
@@ -189,7 +195,7 @@ export function splitJsonlByteFrames(
     const line = buf.subarray(0, end);
     buf = buf.subarray(nl + 1);
     if (line.length > MAX_JSONL_LINE_BYTES) {
-      discardedOversizeLines += 1;
+      discardedOversizeLines += Number(!isAgentEndLine(line));
       continue;
     }
     lines.push(line);

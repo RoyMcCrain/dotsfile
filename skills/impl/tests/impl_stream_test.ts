@@ -411,6 +411,14 @@ test("splitJsonlByteFrames reports discarded oversize complete lines", () => {
   assert.equal(split.discardedOversizeLines, 1);
 });
 
+test("splitJsonlByteFrames skips a complete oversize agent_end without counting it", () => {
+  const messages = ["x".repeat(MAX_JSONL_LINE_BYTES)];
+  const lines = `${JSON.stringify({ type: "agent_end", messages })}\n{"t":"ok"}\n`;
+  const split = splitJsonlByteFrames(new TextEncoder().encode(lines), new Uint8Array());
+  assert.equal(split.discardedOversizeLines, 0);
+  assert.equal(split.lines.length, 1);
+});
+
 test("splitJsonlByteFrames keeps partial frame until newline under byte limit", () => {
   const enc = new TextEncoder();
   const partial = enc.encode(" ".repeat(MAX_JSONL_LINE_BYTES));

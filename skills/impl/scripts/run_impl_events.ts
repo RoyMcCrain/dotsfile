@@ -11,6 +11,7 @@ import {
   findByteIndex,
   formatFinalStdout,
   IMPL_STREAM_ERRORS,
+  isAgentEndLine,
   MAX_JSONL_LINE_BYTES,
   MAX_OVERSIZE_LINE_DISCARD_BYTES,
   noteImplStreamError,
@@ -253,7 +254,9 @@ function applySplitToDrainCtx(
     noteImplStreamError(state, IMPL_STREAM_ERRORS.oversize);
   }
   if (ctx.carry.length > MAX_JSONL_LINE_BYTES) {
-    noteImplStreamError(state, IMPL_STREAM_ERRORS.oversize);
+    if (!isAgentEndLine(ctx.carry)) {
+      noteImplStreamError(state, IMPL_STREAM_ERRORS.oversize);
+    }
     ctx.discardingOversize = true;
     ctx.discardedWithoutNl = ctx.carry.length;
     ctx.carry = new Uint8Array();

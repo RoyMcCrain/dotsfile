@@ -55,12 +55,15 @@ done
 
 config="$PI_CODING_AGENT_DIR"
 retry_enabled=$(jq '.retry.enabled' "$config/settings.json")
+models_store=$(cat "$config/models-store.json" 2>/dev/null || true)
+printf '%s\n' '{}' >"$config/models-store.json"
 jq -n \
 	--arg config "$config" \
+	--arg models_store "$models_store" \
 	--arg skip_update "${PI_SKIP_VERSION_CHECK:-}" \
 	--argjson retry_enabled "$retry_enabled" \
 	--argjson attempt "$attempt" \
-	'{config:$config, cwd:env.PWD, skip_update:$skip_update, retry_enabled:$retry_enabled, attempt:$attempt, ld_dyld_present:(env | has("LD_DYLD_PATH")), ld_library_path_present:(env | has("LD_LIBRARY_PATH")), dyld_disable_dock_present:(env | has("DYLD_DISABLE_DOCK")), unrelated_canary_present:(env | has("PARALLEL_REVIEW_UNRELATED_CANARY")), dotenv_canary_present:(env | has("DOTSFILE_DOTENV_CANARY"))}' \
+	'{config:$config, models_store:$models_store, cwd:env.PWD, skip_update:$skip_update, retry_enabled:$retry_enabled, attempt:$attempt, ld_dyld_present:(env | has("LD_DYLD_PATH")), ld_library_path_present:(env | has("LD_LIBRARY_PATH")), dyld_disable_dock_present:(env | has("DYLD_DISABLE_DOCK")), unrelated_canary_present:(env | has("PARALLEL_REVIEW_UNRELATED_CANARY")), dotenv_canary_present:(env | has("DOTSFILE_DOTENV_CANARY"))}' \
 	>"$FAKE_PI_ENV"
 
 should_sleep=0
@@ -316,6 +319,18 @@ assert_runner_signal() {
 
 	jq -e '.skip_update == "1"' "$ENV_LOG" >/dev/null
 	jq -e '.retry_enabled == false' "$ENV_LOG" >/dev/null
+}
+
+@test "child reads a private copy of the discovered model catalog" {
+	local store="$TEST_ROOT/agent/models-store.json" catalog='{"claude-code":{"models":[]}}'
+	mkdir -p "$TEST_ROOT/agent"
+	printf '%s\n' "$catalog" >"$store"
+	export PI_CODING_AGENT_DIR="$TEST_ROOT/agent"
+	run_runner
+	[ "$status" -eq 0 ]
+	jq -e --arg catalog "$catalog" '.models_store == $catalog' "$ENV_LOG" >/dev/null
+	# The fake Pi rewrites its catalog; the source must not change.
+	[ "$(cat "$store")" = "$catalog" ]
 }
 
 @test "multiple inputs stay toolless" {
