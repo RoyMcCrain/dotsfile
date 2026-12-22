@@ -437,6 +437,23 @@ set_haiku_model() {
 	jq -e '[.[] | select(. == "-e")] | length == 2' "$ARGS_LOG" >/dev/null
 }
 
+@test "run_impl: OpenAI latest model loads only openai-latest and stops when it is missing" {
+	local latest
+	mkdir -p "$TEST_ROOT/agent/extensions"
+	latest="$(cd "$TEST_ROOT/agent" && pwd -P)/extensions/openai-latest.ts"
+	set_haiku_model "openai/gpt-luna-latest:high"
+	run "$RUNNER" --prompt "$PROMPT" --role impl.haiku
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"openai-latest extension not found"* ]]
+	[ ! -f "$ARGS_LOG" ]
+
+	: >"$latest"
+	run "$RUNNER" --prompt "$PROMPT" --role impl.haiku
+	[ "$status" -eq 0 ]
+	args_has_prefix_pair -e "$latest"
+	jq -e '[.[] | select(. == "-e")] | length == 1' "$ARGS_LOG" >/dev/null
+}
+
 @test "run_impl: non-Claude role never loads extension even with invalid override" {
 	export PI_CLAUDE_CODE_EXTENSION="$TEST_ROOT/missing-extension"
 	run "$RUNNER" --prompt "$PROMPT" --role impl.luna

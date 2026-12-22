@@ -1,6 +1,6 @@
 {
   "defaultProvider": "openai",
-  "defaultModel": "gpt-6.3-astra",
+  "defaultModel": "gpt-astra-latest",
   "defaultThinkingLevel": "xhigh",
   "theme": "dark",
   "shellPath": "~/.local/share/devbox/global/default/.devbox/nix/profile/default/bin/bash",
@@ -27,7 +27,7 @@
     "-extensions/openrouter-balance.ts",
     "-extensions/save-compaction-log.ts"
   ],
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "packages": [
     "https://github.com/earendil-works/pi-claude-code@d5b5e04c314d3452d357174d16d10dda34daa2d2",
     "npm:pi-muse-provider"

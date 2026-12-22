@@ -20,6 +20,7 @@ temp_config_dir=''
 review_cmd=()
 claude_code_extension=''
 claude_latest_extension=''
+openai_latest_extension=''
 
 cleanup_temp_config() {
 	if [[ -n "$temp_config_dir" && -d "$temp_config_dir" ]]; then
@@ -179,10 +180,13 @@ build_pi_command() {
 		if [[ -n "$claude_latest_extension" ]]; then
 			review_cmd+=(-e "$claude_latest_extension")
 		fi
-	elif [[ "$model" =~ ^openai/gpt-[0-9]+(\.[0-9]+)*-(astra|sol)(-[^:]+)?(:[^:]+)?$ ]]; then
+	elif [[ "$model" =~ ^openai/gpt-[0-9]+(\.[0-9]+)*-(astra|sol)(-[^:]+)?(:[^:]+)?$ || -n "$openai_latest_extension" ]]; then
 		local openai_extension="$source_config/extensions/openai-context.ts"
 		if [[ -f "$openai_extension" ]]; then
 			review_cmd+=(-e "$openai_extension")
+		fi
+		if [[ -n "$openai_latest_extension" ]]; then
+			review_cmd+=(-e "$openai_latest_extension")
 		fi
 	fi
 	if [[ "$json_mode" == 1 ]]; then
@@ -368,6 +372,9 @@ main() {
 			claude_latest_extension="$source_config/extensions/claude-latest.ts"
 			[[ -f "$claude_latest_extension" ]] || die "claude-latest extension not found: $claude_latest_extension"
 		fi
+	elif [[ "$model" =~ ^openai/gpt-[a-z]+-latest(:[^:]+)?$ ]]; then
+		openai_latest_extension="$source_config/extensions/openai-latest.ts"
+		[[ -f "$openai_latest_extension" ]] || die "openai-latest extension not found: $openai_latest_extension"
 	fi
 
 	local json_mode=0 events_log_resolved=''
