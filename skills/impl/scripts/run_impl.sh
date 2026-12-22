@@ -190,7 +190,7 @@ EOF
 main() {
 	local role='' prompt='' cwd='' prompt_path resolved_model='' source_config impl_bin status=0 usage_snapshot
 	local share_with_meta=false files_input=''
-	local haiku_model='' luna_model='' selected_role claude_code_extension='' claude_latest_extension=''
+	local haiku_model='' luna_model='' selected_role claude_code_extension='' claude_latest_extension='' openai_latest_extension=''
 	local oss_extension=''
 	local -a pi_command
 	local cwd_explicit=false runs_dir='' runs_dir_resolved='' runs_dir_explicit=false
@@ -342,6 +342,9 @@ main() {
 			claude_latest_extension="$source_config/extensions/claude-latest.ts"
 			[[ -f "$claude_latest_extension" ]] || die "claude-latest extension not found: $claude_latest_extension"
 		fi
+	elif [[ "$resolved_model" =~ ^openai/gpt-[a-z]+-latest(:[^:]+)?$ ]]; then
+		openai_latest_extension="$source_config/extensions/openai-latest.ts"
+		[[ -f "$openai_latest_extension" ]] || die "openai-latest extension not found: $openai_latest_extension"
 	fi
 
 	if [[ -z "$temp_config_dir" ]]; then
@@ -368,6 +371,7 @@ main() {
 		[[ -z "$claude_latest_extension" ]] || pi_command+=(-e "$claude_latest_extension")
 		export PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS=0
 	fi
+	[[ -z "$openai_latest_extension" ]] || pi_command+=(-e "$openai_latest_extension")
 	if [[ "$role" == impl.muse ]]; then
 		pi_command+=("@$prompt_path" 'Implement only approved files; do not use tools beyond approved file access.')
 	else

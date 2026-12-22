@@ -858,7 +858,7 @@ EOF
 	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
 	run "$RESOLVER" impl.default
 	[ "$status" -eq 0 ]
-	[ "$output" = "openai/gpt-6-luna:high" ]
+	[ "$output" = "openai/gpt-luna-latest:high" ]
 }
 
 @test "production catalog resolves impl.haiku for Pi" {
@@ -872,7 +872,7 @@ EOF
 	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
 	run "$RESOLVER" impl.luna
 	[ "$status" -eq 0 ]
-	[ "$output" = "openai/gpt-6-luna:high" ]
+	[ "$output" = "openai/gpt-luna-latest:high" ]
 }
 
 @test "production catalog has no impl.cursor role" {
@@ -905,13 +905,13 @@ EOF
 			claude="${claude%%$'	'*}"
 			case "$level" in
 			1)
-				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-latest:high" ]
-				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:xhigh\t600\t600')" ]
+				[ "$codex" = "openai/gpt-astra-latest:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-latest:high" ]
+				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-astra-latest:xhigh\t600\t600')" ]
 				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-latest:high\t600\t600')" ]
 				;;
 			2)
-				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-fable-latest:max" ]
-				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:max\t600\t900')" ]
+				[ "$codex" = "openai/gpt-astra-latest:max" ] && [ "$claude" = "claude-code/claude-fable-latest:max" ]
+				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-astra-latest:max\t600\t900')" ]
 				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-fable-latest:max\t600\t900')" ]
 				;;
 			esac
@@ -961,10 +961,10 @@ EOF
 	[ "$codex_id" = "gpt-6-astra" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" review.codex
 	[ "$status" -eq 0 ]
-	[ "$output" = "openai/gpt-6.3-astra:high" ]
+	[ "$output" = "openai/gpt-astra-latest:high" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" --label review.codex
 	[ "$status" -eq 0 ]
-	[ "$output" = "Codex GPT-6.3 Astra High" ]
+	[ "$output" = "Codex GPT Astra (latest) High" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" codex.default
 	[ "$status" -eq 0 ]
 	[ "$output" = "$codex_id" ]

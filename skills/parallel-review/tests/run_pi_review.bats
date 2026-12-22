@@ -1185,6 +1185,22 @@ EOF
 	jq -e --arg ext "$ext" '.[index("-e") + 1] == $ext' "$ARGS_LOG" >/dev/null
 }
 
+@test "openai latest model loads context and latest extensions and stops when latest is missing" {
+	local agent="$TEST_ROOT/pi-agent"
+	mkdir -p "$agent/extensions"
+	: >"$agent/extensions/openai-context.ts"
+	export PI_CODING_AGENT_DIR="$agent"
+	run_runner 5 openai/gpt-astra-latest:max
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"openai-latest extension not found"* ]]
+	[ ! -f "$ARGS_LOG" ]
+
+	: >"$agent/extensions/openai-latest.ts"
+	run_runner 5 openai/gpt-astra-latest:max
+	[ "$status" -eq 0 ]
+	jq -e '. as $a | [to_entries[] | select(.value == "-e") | $a[.key + 1] | split("/")[-1]] == ["openai-context.ts", "openai-latest.ts"]' "$ARGS_LOG" >/dev/null
+}
+
 @test "claude-code latest models also load the claude-latest extension" {
 	local agent="$TEST_ROOT/pi-agent"
 	local ext="$TEST_ROOT/pi-claude-code"

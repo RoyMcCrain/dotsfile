@@ -90,7 +90,7 @@ only the remaining **weekly (7d)** percentages. It switches to
 `interactive.claude` (latest Claude Opus) if Claude has more left. A missing
 weekly window counts as unknown; the 5h window is never used. A positive
 balance beats unknown, and unknown beats zero. Ties and two unknowns keep
-Astra 6.3. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
+Astra. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
 persisted, and no extra calls are made.
 
 Automatic selection respects explicit `--model`, `--models`, `--provider`,
@@ -162,6 +162,9 @@ L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
 Claude roles use the virtual `claude-code/claude-{fable,opus,sonnet,haiku}-latest`
 models from `extensions/claude-latest.ts`, which route each request to the newest
 installed `claude-<family>-<major>[-<minor>]`; new releases need no catalog bump.
+OpenAI roles do the same through `openai/gpt-{astra,sol,terra,luna}-latest` and
+`extensions/openai-latest.ts` (no role uses Sol or Terra yet). `codex.default` stays pinned because Codex CLI with
+a ChatGPT account rejects newer API-only models.
 Timeouts are L1 600/600s and L2 600/900s (initial/retry).
 Each reviewer retries once after failure or timeout.
 
