@@ -58,6 +58,31 @@ review_fixture_catalog() {
 	cat >"$CATALOG"
 }
 
+# Fake `pi --list-models` so -latest resolution never depends on the host.
+write_fake_pi() {
+	local bin="$TEST_ROOT/fake-pi"
+	cat >"$bin" <<'EOF'
+#!/usr/bin/env bash
+cat <<'LIST'
+provider     model                      context
+claude-code  claude-opus-4-8            1M
+claude-code  claude-opus-5              1M
+claude-code  claude-opus-5-10           1M
+claude-code  claude-opus-5-6            1M
+claude-code  claude-haiku-6-1-20251001  200K
+claude-code  claude-haiku-5-20250514    200K
+claude-code  claude-haiku-20251001      200K
+claude-code  claude-haiku-5-7           1M
+claude-code  claude-sonnet-5-6          1M
+claude-code  claude-fable-5-2           1M
+claude-code  default                    1M
+LIST
+[[ -z "${FAKE_PI_FAIL:-}" ]] || exit 3
+EOF
+	chmod +x "$bin"
+	export RESOLVE_MODEL_PI_BIN="$bin"
+}
+
 @test "resolves .pi for pi roles and .id fallback for codex.default" {
 	# Arrange
 	write_catalog
@@ -858,11 +883,99 @@ EOF
 	[ "$output" = "openai/gpt-6-luna:high" ]
 }
 
-@test "production catalog resolves impl.haiku for Pi" {
+@test "production catalog resolves impl.haiku to the newest listed Haiku" {
 	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
-	run "$RESOLVER" impl.haiku
+	write_fake_pi
+	run "$RESOLVER" --field pi impl.haiku
 	[ "$status" -eq 0 ]
-	[ "$output" = "claude-code/claude-haiku-5-5:high" ]
+	[ "$output" = "claude-code/claude-haiku-5-7:high" ]
+}
+
+@test "latest resolution stops when pi --list-models fails, even after printing models" {
+	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
+	write_fake_pi
+	run env FAKE_PI_FAIL=1 "$RESOLVER" review.claude
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"pi --list-models claude-code failed"* ]]
+	[[ "$output" != *"claude-code/claude-opus"* ]]
+}
+
+@test "review tier prints nothing when a later Claude row cannot be resolved" {
+	write_fake_pi
+	review_fixture_catalog <<'EOF'
+{
+  "roles": {},
+  "reviewTimeouts": { "1": { "initial": 60, "retry": 60 } },
+  "reviewLevels": { "1": [
+    { "pi": "claude-code/claude-opus-latest:high" },
+    { "pi": "claude-code/claude-mythos-latest:high" }
+  ] }
+}
+EOF
+	run --separate-stderr "$RESOLVER" --review-level 1
+	[ "$status" -ne 0 ]
+	[ -z "$output" ]
+}
+
+@test "latest resolution leaves the current model and non-Claude -latest ids unchanged" {
+	write_fake_pi
+	review_fixture_catalog <<'EOF'
+{
+  "roles": { "other.test": { "pi": "typesafe/jev-latest" } },
+  "reviewTimeouts": { "1": { "initial": 60, "retry": 60 } },
+  "reviewLevels": { "1": [ { "current": true } ] }
+}
+EOF
+	run "$RESOLVER" other.test
+	[ "$status" -eq 0 ]
+	[ "$output" = "typesafe/jev-latest" ]
+	run "$RESOLVER" --review-level 1 --current-model "other/foo-latest:high"
+	[ "$status" -eq 0 ]
+	[ "$output" = "$(printf 'pi\tother/foo-latest:high\t60\t60')" ]
+}
+
+@test "latest resolution matches the family literally" {
+	write_fake_pi
+	review_fixture_catalog <<'EOF'
+{ "roles": { "review.test": { "pi": "claude-code/claude.opus-latest" } } }
+EOF
+	run "$RESOLVER" review.test
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"no claude-code model found"* ]]
+}
+
+@test "production Claude roles resolve each family to its newest listed version" {
+	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
+	write_fake_pi
+	local role expected
+	while read -r role expected; do
+		run "$RESOLVER" "$role"
+		[ "$status" -eq 0 ]
+		[ "$output" = "$expected" ]
+	done <<'EOF'
+review.claude claude-code/claude-opus-5-10:high
+interactive.claude claude-code/claude-opus-5-10
+EOF
+}
+
+@test "latest resolution applies to any family, including Fable" {
+	write_fake_pi
+	review_fixture_catalog <<'EOF'
+{ "roles": { "review.test": { "pi": "claude-code/claude-fable-latest:max" } } }
+EOF
+	run "$RESOLVER" review.test
+	[ "$status" -eq 0 ]
+	[ "$output" = "claude-code/claude-fable-5-2:max" ]
+}
+
+@test "latest resolution fails when no model of the family is listed" {
+	write_fake_pi
+	review_fixture_catalog <<'EOF'
+{ "roles": { "review.test": { "pi": "claude-code/claude-mythos-latest:high" } } }
+EOF
+	run "$RESOLVER" review.test
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"no claude-code model found for claude-mythos-latest"* ]]
 }
 
 @test "production catalog resolves impl.luna for Pi" {
@@ -881,6 +994,7 @@ EOF
 
 @test "production catalog resolves exactly Codex then Claude for every tier regardless of caller" {
 	local real_catalog="$BATS_TEST_DIRNAME/../model-roles.json"
+	write_fake_pi
 	jq -e '(.reviewLevels | keys | sort) == ["1", "2"] and (.reviewTimeouts | keys | sort) == ["1", "2"]' "$real_catalog" >/dev/null
 	export MODEL_ROLES_FILE="$real_catalog"
 	for level in 1 2; do
@@ -902,14 +1016,14 @@ EOF
 			claude="${claude%%$'	'*}"
 			case "$level" in
 			1)
-				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-5-5:high" ]
+				[ "$codex" = "openai/gpt-6.3-astra:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-5-6:high" ]
 				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:xhigh\t600\t600')" ]
-				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-5-5:high\t600\t600')" ]
+				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-5-6:high\t600\t600')" ]
 				;;
 			2)
-				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-opus-5-5:max" ]
+				[ "$codex" = "openai/gpt-6.3-astra:max" ] && [ "$claude" = "claude-code/claude-opus-5-10:max" ]
 				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-6.3-astra:max\t600\t900')" ]
-				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-opus-5-5:max\t600\t900')" ]
+				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-opus-5-10:max\t600\t900')" ]
 				;;
 			esac
 		done
@@ -938,15 +1052,12 @@ EOF
 	done
 }
 
-@test "Opus 5.5 standalone Claude role remains resolvable" {
+@test "standalone Claude role keeps its label" {
 	local real_catalog="$BATS_TEST_DIRNAME/../model-roles.json"
 	local real_settings="$BATS_TEST_DIRNAME/../settings.json"
-	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" review.claude
-	[ "$status" -eq 0 ]
-	[ "$output" = "claude-code/claude-opus-5-5:high" ]
 	run env MODEL_ROLES_FILE="$real_catalog" "$RESOLVER" --label review.claude
 	[ "$status" -eq 0 ]
-	[ "$output" = "Claude Opus 5.5 High" ]
+	[ "$output" = "Claude Opus (latest) High" ]
 	jq -e '[.. | strings | select(test("anthropic/claude-opus-5:"))] | length == 0' "$real_catalog" >/dev/null
 	jq -e '[.. | strings | select(test("anthropic/claude-opus-5:"))] | length == 0' "$real_settings" >/dev/null
 }

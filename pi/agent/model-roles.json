@@ -1,29 +1,29 @@
 {
-  "description": "Single source of truth for model IDs. parallel-review selects offline review tiers (1..2; unspecified/auto means L1), each with exactly two Pi reviewers in Codex then Claude order. Tier attempt budgets live in reviewTimeouts. Claude and OpenAI handle normal review and implementation; Grok is reserved for research. The `impl.muse` role is a separate Meta Contributor route for the impl skill: the runner selects it automatically only when --role is omitted during an active Meta Muse Wonder/Spark Pi model (external sharing still needs explicit approval), and it is never a fallback. Roles name one model per consumer: .pi for Pi headless, .agy for Antigravity CLI (resolve with --field agy), .cursor for Cursor Agent CLI (resolve with --field cursor), .id for other tools such as Codex.",
+  "description": "Single source of truth for model IDs. parallel-review selects offline review tiers (1..2; unspecified/auto means L1), each with exactly two Pi reviewers in Codex then Claude order. Tier attempt budgets live in reviewTimeouts. Claude and OpenAI handle normal review and implementation; Grok is reserved for research. The `impl.muse` role is a separate Meta Contributor route for the impl skill: the runner selects it automatically only when --role is omitted during an active Meta Muse Wonder/Spark Pi model (external sharing still needs explicit approval), and it is never a fallback. Roles name one model per consumer: .pi for Pi headless, .agy for Antigravity CLI (resolve with --field agy), .cursor for Cursor Agent CLI (resolve with --field cursor), .id for other tools such as Codex. Claude ids written as provider/<family>-latest resolve at runtime to the newest <family>-X[-Y] listed by `pi --list-models`.",
   "roles": {
     "review.codex": {
       "pi": "openai/gpt-6.3-astra:high",
       "label": "Codex GPT-6.3 Astra High"
     },
     "review.claude": {
-      "pi": "claude-code/claude-opus-5-5:high",
-      "label": "Claude Opus 5.5 High"
+      "pi": "claude-code/claude-opus-latest:high",
+      "label": "Claude Opus (latest) High"
     },
     "interactive.codex": {
       "pi": "openai/gpt-6.3-astra",
       "label": "Codex GPT-6.3 Astra"
     },
     "interactive.claude": {
-      "pi": "claude-code/claude-opus-5-5",
-      "label": "Claude Opus 5.5"
+      "pi": "claude-code/claude-opus-latest",
+      "label": "Claude Opus (latest)"
     },
     "impl.default": {
       "pi": "openai/gpt-6-luna:high",
       "label": "GPT-6 Luna High"
     },
     "impl.haiku": {
-      "pi": "claude-code/claude-haiku-5-5:high",
-      "label": "Claude Haiku 5.5 High"
+      "pi": "claude-code/claude-haiku-latest:high",
+      "label": "Claude Haiku (latest) High"
     },
     "impl.luna": {
       "pi": "openai/gpt-6-luna:high",
@@ -52,7 +52,7 @@
         "pi": "openai/gpt-6.3-astra:xhigh"
       },
       {
-        "pi": "claude-code/claude-sonnet-5-5:high"
+        "pi": "claude-code/claude-sonnet-latest:high"
       }
     ],
     "2": [
@@ -60,7 +60,7 @@
         "pi": "openai/gpt-6.3-astra:max"
       },
       {
-        "pi": "claude-code/claude-opus-5-5:max"
+        "pi": "claude-code/claude-opus-latest:max"
       }
     ]
   }

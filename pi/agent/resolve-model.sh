@@ -88,9 +88,31 @@ role_query() {
 	printf '%s\n' "$value"
 }
 
+# "claude-code/<family>-latest[:effort]" becomes the newest "<family>-X[-Y]" Pi lists,
+# so new Claude releases are picked up without catalog edits. Dated snapshots are
+# skipped. Other providers may ship real "-latest" ids, so they are left as is.
+expand_latest() {
+	local model="$1"
+	if [[ ! "$model" =~ ^(claude-code)/(.+)-latest(:[a-z]+)?$ ]]; then
+		printf '%s\n' "$model"
+		return
+	fi
+	local provider="${BASH_REMATCH[1]}" family="${BASH_REMATCH[2]}" effort="${BASH_REMATCH[3]}" listed newest
+	listed=$("${RESOLVE_MODEL_PI_BIN:-pi}" --list-models "$provider") ||
+		die "pi --list-models $provider failed while resolving $family-latest"
+	# Prefix match keeps the family literal; X has at most 3 digits so dates never match.
+	newest=$(awk -v p="$provider" -v f="$family-" '$1 == p && index($2, f) == 1 &&
+		substr($2, length(f) + 1) ~ /^[0-9][0-9]?[0-9]?(-[0-9][0-9]?)?$/ {print $2}' <<<"$listed" |
+		sort -V | tail -n 1)
+	[[ -n "$newest" ]] || die "no $provider model found for $family-latest"
+	printf '%s/%s%s\n' "$provider" "$newest" "$effort"
+}
+
 # A role names one model per consumer: .pi for Pi, .cursor for Cursor Agent, .id for others.
 print_pi() {
-	role_query "$1" "$2" '.roles[$role] | .pi // .id // empty' 'model id'
+	local model
+	model=$(role_query "$1" "$2" '.roles[$role] | .pi // .id // empty' 'model id')
+	expand_latest "$model"
 }
 
 print_label() {
@@ -110,7 +132,23 @@ print_field() {
 	value=$(jq -er --arg role "$role" --arg field "$field" \
 		'.roles[$role][$field] // empty' "$catalog") ||
 		die "role $role has no field: $field"
+	if [[ "$field" == pi ]]; then
+		expand_latest "$value"
+		return
+	fi
 	printf '%s\n' "$value"
+}
+
+# Buffer all rows so a failed lookup never leaves a partial tier on stdout.
+expand_review_rows() {
+	local backend model initial retry out=''
+	while IFS=$'\t' read -r backend model initial retry; do
+		if [[ "$backend" == pi ]]; then
+			model=$(expand_latest "$model") || exit 1
+		fi
+		out+="$backend"$'\t'"$model"$'\t'"$initial"$'\t'"$retry"$'\n'
+	done <<<"$1"
+	printf '%s' "$out"
 }
 
 # reviewLevels drive catalog-defined tiers (production: 1=standard, 2=deep).
@@ -385,7 +423,9 @@ main() {
 		pi | agy) ;;
 		*) die "unsupported --current-backend: $current_backend (use pi or agy)" ;;
 		esac
-		print_review_level "$catalog" "$level" "$current_model" "$current_backend"
+		local rows
+		rows=$(print_review_level "$catalog" "$level" "$current_model" "$current_backend")
+		expand_review_rows "$rows"
 		;;
 	apply)
 		require_sd

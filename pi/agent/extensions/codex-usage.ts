@@ -4,7 +4,11 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { queryClaudeUsage } from "../lib/claude-usage.ts";
 import { queryCodexUsage } from "../lib/codex-usage.ts";
-import { chooseStartupModel, startupEligible } from "../lib/default-model.ts";
+import {
+  chooseStartupModel,
+  resolveLatest,
+  startupEligible,
+} from "../lib/default-model.ts";
 import {
   type ProviderName,
   renderUsageLines,
@@ -134,7 +138,9 @@ export default function codexUsage(pi: ExtensionAPI) {
     try {
       await done;
       if (pendingStart !== gate) return;
-      const target = chooseStartupModel(rows);
+      const choice = chooseStartupModel(rows);
+      const target = choice &&
+        resolveLatest(choice, ctx.modelRegistry.getAll());
       const model = target &&
         ctx.modelRegistry.find(target.provider, target.id);
       if (model) await pi.setModel(model);

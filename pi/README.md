@@ -87,7 +87,7 @@ Resuming a session restores its previously selected model.
 A fresh interactive start uses the `settings.json` bootstrap (the
 `interactive.codex` role). After the startup refresh, `codex-usage.ts` compares
 only the remaining **weekly (7d)** percentages. It switches to
-`interactive.claude` (Claude Opus 5.5) if Claude has more left. A missing
+`interactive.claude` (newest registered Claude Opus) if Claude has more left. A missing
 weekly window counts as unknown; the 5h window is never used. A positive
 balance beats unknown, and unknown beats zero. Ties and two unknowns keep
 Astra 6.3. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
@@ -153,7 +153,18 @@ These roles do not restrict Pi's built-in interactive model catalog or delete
 credentials. Removed skills/extensions require Pi `/reload` or restart to
 disappear from an existing session.
 
-To move to a new model version, update `model-roles.json` (role model IDs,
+Claude roles (`review.claude`, `interactive.claude`, `impl.haiku`, and the
+Claude `reviewLevels` rows) use `claude-code/<family>-latest[:effort]`
+(any family works, e.g. `claude-fable-latest`). The resolver and the TUI startup choice
+replace it with the newest `<family>-X[-Y]` that `pi --list-models` reports
+(X has at most 3 digits, so dated snapshots are ignored), so new
+Opus/Sonnet/Haiku/Fable releases are used without editing the catalog.
+Resolution fails if `pi --list-models` fails or lists no model of the family.
+Only `claude-code/` ids are expanded; the current-model review row and other
+providers' `-latest` ids are passed through. Pin a role by writing an exact id
+instead.
+
+To move to a new non-Claude model version, update `model-roles.json` (role model IDs,
 `reviewLevels` tier models, and role labels). Skills pick it up immediately because
 `run_pi_review.sh --role ROLE` resolves Pi models through the same catalog.
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
