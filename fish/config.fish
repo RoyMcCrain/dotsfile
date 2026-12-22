@@ -14,6 +14,11 @@ if test -d "$HOME/.cargo/bin"
     fish_add_path $HOME/.cargo/bin
 end
 
+# gcloud（devbox より後で追加すると、direnv が PATH を作り直すときに消える）
+if test -d "$HOME/.local/google-cloud-sdk/bin"
+    fish_add_path $HOME/.local/google-cloud-sdk/bin
+end
+
 # 環境変数
 set -gx LANG ja_JP.UTF-8
 set -gx GIT_EDITOR nvim
@@ -152,13 +157,6 @@ function aid
 end
 
 
-
-# gcloud
-set -l GCLOUD_PATH "$HOME/.local/google-cloud-sdk/bin"
-if not string match -q -- $GCLOUD_PATH $PATH
-  set -gx PATH "$GCLOUD_PATH" $PATH
-end
-# gcloud end
 
 # LM Studio CLI (lms)
 if test -d "$HOME/.lmstudio/bin"
