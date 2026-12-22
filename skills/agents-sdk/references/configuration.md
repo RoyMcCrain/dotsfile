@@ -1,6 +1,6 @@
 # Configuration
 
-Fetch https://developers.cloudflare.com/agents/api-reference/configuration/ for complete documentation.
+Fetch the Configure Wrangler section of https://developers.cloudflare.com/agents/getting-started/quick-start/index.md for the `wrangler.jsonc` an agent needs. For other Wrangler settings, see https://developers.cloudflare.com/workers/wrangler/configuration/index.md.
 
 ## Wrangler Config (`wrangler.jsonc`)
 
@@ -8,7 +8,7 @@ Fetch https://developers.cloudflare.com/agents/api-reference/configuration/ for 
 {
   "name": "my-agent",
   "main": "src/index.ts",
-  "compatibility_date": "2026-07-01",
+  "compatibility_date": "2025-01-28",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": {
     "bindings": [
