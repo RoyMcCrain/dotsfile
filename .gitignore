@@ -13,6 +13,10 @@ __pycache__/
 # firecrawl CLI のローカルキャッシュ
 .firecrawl/
 
+# explainer の解説資料と読者ペルソナ（ローカル専用）
+/docs/explanations/
+/personas/
+
 # explainer / vlmkit validation output
 /.vlmkit/
 /test-results/
