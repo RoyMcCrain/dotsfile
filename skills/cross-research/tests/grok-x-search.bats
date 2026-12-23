@@ -267,3 +267,12 @@ assert_token_not_in_argv() {
 	[[ "$output" != *malformed-token* ]]
 	assert_token_not_in_argv "malformed-token"
 }
+
+@test "stalled response fails with a timeout message" {
+	export XAI_API_KEY="timeout-token"
+	export FAKE_CURL_EXIT=28
+	run_grok "slow query"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"timed out after 300 seconds"* ]]
+	jq -e '.[index("--max-time") + 1] == "300"' "$ARGS_LOG" >/dev/null
+}

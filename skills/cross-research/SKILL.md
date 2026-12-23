@@ -32,7 +32,7 @@ Use for substantial research requiring verification. Grok Web Search leads disco
      	jq -n --arg query "$query" --arg fetched_at "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --arg response "response.json" '{query: $query, fetched_at_utc: $fetched_at, response: $response}' >"$result_dir/manifest.json"
      ```
      The script resolves Google grounding redirect links to real URLs and exits non-zero on `SEARCH_UNAVAILABLE` or no usable URLs.
-   - Firecrawl targeted verification for each known official URL (run this allocation separately for every URL):
+   - Firecrawl targeted verification for each known official URL (run this allocation separately for every URL). Before the first Firecrawl call, run `~/.agents/skills/firecrawl-cli/scripts/run.sh --status` alone to complete 1Password approval (Bash timeout: at least 90 seconds), and start parallel fetches only after it succeeds. On `authorization timeout`, ask the user to approve the 1Password prompt and run it again. Grok and agy need not wait for it:
      ```bash
      source_url='[official-url]'
      mkdir -p .firecrawl &&
@@ -53,6 +53,8 @@ Use for substantial research requiring verification. Grok Web Search leads disco
      Use map/crawl/agent only when needed for discovery, multi-page retrieval, or structured extraction. Known official URLs and independent map lookups may run in parallel. Fetching pages discovered by Grok or agy is dependent work; do it afterward.
 3. Inspect actual official source bodies and cite URLs. Separate body evidence from model agreement, distinguish confirmed facts from inference, describe contradictions, and do not claim certainty without verification.
 4. Record lane failures and omissions. On Firecrawl failure, credits, rate limits, auth, or API issues, check `~/.agents/skills/firecrawl-cli/scripts/run.sh --status`, then reuse adequate cache if available; otherwise continue with Grok + agy and clearly state that official source bodies remain unverified. On Grok failure, do not fall back to Firecrawl search; record the Grok lane as missing and continue discovery with agy Web search, disclosed as the fallback. On agy failure (script exits non-zero), continue with Grok and state that the second discovery lane is absent. If both search lanes fail, only verification of already-known official URLs (Firecrawl scrape, or `map --search` on a known official site) may continue, and state that discovery was limited. If all lanes fail, stop and report.
+
+The Grok request stops after 300 seconds; set the calling Bash tool's timeout to at least 360 seconds.
 
 agy URL-candidate search uses a 180-second limit by default (`AGY_SEARCH_TIMEOUT` seconds). Set the calling Bash tool's `timeout` to at least 240000 ms (or `AGY_SEARCH_TIMEOUT` + 60 seconds when you change it); the default tool timeout is shorter and would kill the search. Keep substantial deliverables in the repository's existing research-docs directory, or `docs/research/` if none exists; raw fetched data stays in `.firecrawl/`.
 
