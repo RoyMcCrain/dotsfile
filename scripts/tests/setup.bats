@@ -495,3 +495,51 @@ prepare_1password() {
 	[ "$(readlink "$HOME_FIXTURE/.config/git/1password-signing.inc")" = "$(realpath "$REPO")/gitconfig.1password" ]
 	[ "$(readlink "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml")" = "$(realpath "$REPO")/jjconfig.1password.toml" ]
 }
+
+@test 'setup updates its Codex hooks and keeps hooks added by other tools' {
+	local target="$HOME_FIXTURE/.codex/hooks.json" first
+	mkdir -p "$HOME_FIXTURE/.codex"
+	printf '%s\n' '{"hooks":{"PreToolUse":[{"hooks":[{"command":"\"$HOME\"/.codex/hooks/new.sh"}]}]}}' >"$REPO/codex/hooks.json"
+	printf '%s\n' '{"hooks":{"PreToolUse":[{"hooks":[{"command":"\"$HOME\"/.codex/hooks/old.sh"}]},{"hooks":[{"command":"/other/pre.sh"}]}],"Stop":[{"hooks":[{"command":"/other/stop.sh"}]}]}}' >"$target"
+	run run_setup
+	[ "$status" -eq 0 ]
+	[ ! -L "$target" ]
+	[ "$(jq -c '.hooks | map_values(map(.hooks[].command))' "$target")" = '{"PreToolUse":["\"$HOME\"/.codex/hooks/new.sh","/other/pre.sh"],"Stop":["/other/stop.sh"]}' ]
+	first=$(shasum "$target")
+	run run_setup
+	[ "$status" -eq 0 ]
+	[ "$(shasum "$target")" = "$first" ]
+}
+
+@test 'setup leaves an unreadable Codex hooks file untouched and warns' {
+	local target="$HOME_FIXTURE/.codex/hooks.json"
+	mkdir -p "$HOME_FIXTURE/.codex"
+	printf '%s\n' '{"hooks":{}}' >"$REPO/codex/hooks.json"
+	printf 'not json\n' >"$target"
+	run run_setup
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"warning: could not update Codex hooks"* ]]
+	[ "$(cat "$target")" = 'not json' ]
+}
+
+@test 'fresh setup installs Codex hooks without jq' {
+	printf '%s\n' '{"hooks":{"PreToolUse":[]}}' >"$REPO/codex/hooks.json"
+	printf '#!/usr/bin/env bash\nexit 127\n' >"$BIN/jq"
+	chmod +x "$BIN/jq"
+	run run_setup
+	[ "$status" -eq 0 ]
+	cmp "$REPO/codex/hooks.json" "$HOME_FIXTURE/.codex/hooks.json"
+}
+
+@test 'setup replaces the old Codex hooks link without changing the repository file' {
+	local target="$HOME_FIXTURE/.codex/hooks.json" before
+	mkdir -p "$HOME_FIXTURE/.codex"
+	printf '%s\n' '{"hooks":{"PreToolUse":[{"hooks":[{"command":"\"$HOME\"/.codex/hooks/new.sh"}]}]}}' >"$REPO/codex/hooks.json"
+	before=$(cat "$REPO/codex/hooks.json")
+	ln -s "$REPO/codex/hooks.json" "$target"
+	run run_setup
+	[ "$status" -eq 0 ]
+	[ ! -L "$target" ]
+	[ "$(jq -c . "$target")" = "$before" ]
+	[ "$(cat "$REPO/codex/hooks.json")" = "$before" ]
+}

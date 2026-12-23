@@ -33,6 +33,31 @@ link_managed() {
 	ln -s -- "$source" "$destination"
 }
 
+# cmux and other tools add hooks to the same file, so replace only the hooks this repository owns.
+setup_codex_hooks() {
+	local source="$BASE_DIR/codex/hooks.json" target="$HOME/.codex/hooks.json" current merged staged
+	[[ -f "$source" ]] || return 0
+	if [[ ! -s "$target" ]]; then
+		# A fresh machine may not have jq yet.
+		rm -f -- "$target"
+		cp -- "$source" "$target"
+		return 0
+	fi
+	current=$(cat "$target")
+	if ! merged=$(jq --slurpfile repo "$source" '
+		def owned: (.command // "") | startswith("\"$HOME\"/.codex/hooks/");
+		(.hooks // {} | map_values(map(.hooks |= map(select(owned | not))) | map(select(.hooks != [])))) as $others
+		| .hooks = reduce ($others | to_entries[]) as $event ($repo[0].hooks; .[$event.key] += $event.value)
+		| .hooks |= map_values(select(. != []))
+	' <<<"$current") || [[ -z "$merged" ]]; then
+		say "warning: could not update Codex hooks: $target" >&2
+		return 0
+	fi
+	staged=$(mktemp "$target.XXXXXX")
+	printf '%s\n' "$merged" >"$staged"
+	mv -f -- "$staged" "$target"
+}
+
 link_shared_skills() {
 	local name source effective_source native_source root
 	mkdir -p "$HOME/.agents/skills" "$HOME/.agents/skill-backups" "$HOME/.codex/skills"
@@ -162,7 +187,8 @@ shared_skill_inventory_text=$(bash "$BASE_DIR/scripts/build_env/list_shared_agen
 	exit 1
 }
 mkdir -p "$HOME/.codex/skills"
-for item in instructions.md hooks.json hooks; do link_managed "$BASE_DIR/codex/$item" "$HOME/.codex/$item"; done
+for item in instructions.md hooks; do link_managed "$BASE_DIR/codex/$item" "$HOME/.codex/$item"; done
+setup_codex_hooks
 link_managed "$HOME/.agents/generated/codex-AGENTS.md" "$HOME/.codex/AGENTS.md"
 bash "$BASE_DIR/scripts/build_env/setup_codex_config.sh" "$BASE_DIR"
 link_managed "$BASE_DIR/codex/fugu.json" "$HOME/.codex/fugu.json"
