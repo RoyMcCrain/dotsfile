@@ -270,7 +270,13 @@ Keep generic feedback small: issue codes, tags, short notes, URLs, page numbers,
 
 ## Parallelization
 
-Run independent operations in parallel. Check `firecrawl --status` for concurrency limit:
+The first call may wait up to 60 seconds for 1Password approval. Run `--status` alone first, with a Bash timeout of at least 90 seconds:
+
+```bash
+firecrawl --status
+```
+
+Only after it succeeds, run independent operations in parallel, up to the concurrency limit it shows:
 
 ```bash
 firecrawl scrape "<url-1>" -o .firecrawl/1.md &
@@ -278,6 +284,8 @@ firecrawl scrape "<url-2>" -o .firecrawl/2.md &
 firecrawl scrape "<url-3>" -o .firecrawl/3.md &
 wait
 ```
+
+If `--status` fails with `authorization timeout`, do not start the parallel work. Ask the user to approve the 1Password prompt, then run `--status` again.
 
 For interact, scrape multiple pages and interact with each independently using their scrape IDs.
 

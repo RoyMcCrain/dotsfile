@@ -2,6 +2,8 @@
 # Query xAI Grok with the web_search or x_search tool; save raw JSON and print a normalized summary.
 set -euo pipefail
 
+readonly TIMEOUT_SECONDS=300
+
 die() {
 	printf '%s\n' "$1" >&2
 	exit 1
@@ -88,18 +90,22 @@ fetch_response() {
 	local output_path="$3"
 	local curl_bin="${CURL_BIN:-curl}"
 	local url="${XAI_RESPONSES_URL:-https://api.x.ai/v1/responses}"
-	local http_code
+	local http_code curl_status=0
 
 	mkdir -p "$(dirname "$output_path")"
 
 	http_code=$(
-		"$curl_bin" -sS -w '%{http_code}' -o "$output_path" --config - -d "$payload" <<EOF
+		"$curl_bin" -sS --max-time "$TIMEOUT_SECONDS" -w '%{http_code}' -o "$output_path" --config - -d "$payload" <<EOF
 header = "Authorization: Bearer ${token}"
 header = "Content-Type: application/json"
 url = "${url}"
 request = POST
 EOF
-	) || die "curl transport failed"
+	) || curl_status=$?
+
+	# curl exits with 28 when --max-time is reached.
+	((curl_status != 28)) || die "xAI search timed out after ${TIMEOUT_SECONDS} seconds"
+	((curl_status == 0)) || die "curl transport failed"
 
 	printf '%s' "$http_code"
 }
