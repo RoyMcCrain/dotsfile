@@ -105,6 +105,7 @@ write_fake_pi() {
 set -uo pipefail
 printf '%s\n' "$@" | jq -R . | jq -s . >"${FAKE_PI_ARGS:?}"
 config="${PI_CODING_AGENT_DIR:?}"
+models_store=$(cat "$config/models-store.json" 2>/dev/null || true)
 printf '%s\n' '{}' >"$config/models-store.json"
 json_mode=false
 for ((i = 1; i < $#; i++)); do
@@ -134,6 +135,7 @@ if [[ -n "$system_prompt" && -r "$system_prompt" ]]; then
 fi
 jq -n \
 	--arg config "$config" \
+	--arg models_store "$models_store" \
 	--arg offline "${PI_OFFLINE:-}" \
 	--arg skip "${PI_SKIP_VERSION_CHECK:-}" \
 	--arg telem "${PI_TELEMETRY:-}" \
@@ -146,6 +148,7 @@ jq -n \
 	--argjson system_readable "$system_readable" \
 	'{
 		config: $config,
+		models_store: $models_store,
 		pi_offline: $offline,
 		pi_skip_version_check: $skip,
 		pi_telemetry: $telem,
@@ -631,6 +634,16 @@ set_haiku_model() {
 	run "$RUNNER" --prompt "$PROMPT"
 	[ "$status" -eq 0 ]
 	jq -e '.auth_link == true and .models_link == true' "$ENV_LOG" >/dev/null
+}
+
+@test "run_impl: child reads a private copy of the discovered model catalog" {
+	local store="$TEST_ROOT/agent/models-store.json" catalog='{"claude-code":{"models":[]}}'
+	printf '%s\n' "$catalog" >"$store"
+	run "$RUNNER" --prompt "$PROMPT" --role impl.haiku
+	[ "$status" -eq 0 ]
+	jq -e --arg catalog "$catalog" '.models_store == $catalog' "$ENV_LOG" >/dev/null
+	# The fake Pi rewrites its catalog; the source must not change.
+	[ "$(cat "$store")" = "$catalog" ]
 }
 
 @test "run_impl: optional auth and models absent in temp config" {

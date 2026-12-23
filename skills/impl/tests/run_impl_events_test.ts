@@ -47,6 +47,44 @@ exit 0
   assert.equal(code, 0);
 });
 
+test("long run whose agent_end repeats over 1 MiB of messages completes", async () => {
+  const base = process.env.IMPL_TEST_ROOT;
+  if (!base) throw new Error("IMPL_TEST_ROOT is required");
+  const root = await mkdtemp(join(base, "test-"));
+  const { fakePi, prompt, system, runs } = await scaffoldRun(
+    root,
+    `#!/usr/bin/env bash
+cat "$(dirname "$0")/stream.jsonl"
+`,
+  );
+  const events = [
+    {
+      type: "message_end",
+      message: {
+        role: "assistant",
+        stopReason: "stop",
+        content: [{ type: "text", text: "ok" }],
+      },
+    },
+    { type: "agent_end", messages: ["x".repeat(3 * 1024 * 1024)] },
+    { type: "agent_settled", aborted: false },
+  ];
+  await writeFile(
+    join(root, "stream.jsonl"),
+    events.map((event) => `${JSON.stringify(event)}\n`).join(""),
+  );
+  const code = await runImplEventsHelper({
+    runsRoot: runs,
+    role: "impl.haiku",
+    resolvedModel: "provider/model:high",
+    promptPath: prompt,
+    systemPromptPath: system,
+    repositoryPath: root,
+    command: [fakePi],
+  });
+  assert.equal(code, 0);
+});
+
 test("stdout Writable error returns controlled failure", async () => {
   const base = process.env.IMPL_TEST_ROOT;
   if (!base) throw new Error("IMPL_TEST_ROOT is required");

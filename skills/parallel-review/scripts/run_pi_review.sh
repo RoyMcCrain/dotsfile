@@ -158,6 +158,11 @@ EOF
 			ln -s "$original" "$target/$name"
 		fi
 	done
+	# The isolated child cannot discover models, so *-latest needs this catalog.
+	# Copy it because Pi may rewrite the file.
+	if [[ -f "$source/models-store.json" ]]; then
+		cp -- "$source/models-store.json" "$target/models-store.json"
+	fi
 }
 
 build_pi_command() {
