@@ -321,38 +321,3 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" == *marker:absent* ]]
 }
-
-# --- WSL gh wrapper PATH (fish) ---
-
-@test "zprofile puts the WSL gh wrapper directory first exactly once when re-sourced" {
-	write_devbox_zsh_stub
-	mkdir -p "$HOME/.local/share/dotsfile/wsl-bin"
-
-	run run_zsh_profile "
-		source '$REPO_ROOT/zprofile'
-		source '$REPO_ROOT/zprofile'
-		parts=( \${(s.:.)PATH} )
-		n=0
-		for p in \$parts; do [[ \"\$p\" == \"\$HOME/.local/share/dotsfile/wsl-bin\" ]] && (( n++ )); done
-		[[ \"\$parts[1]\" == \"\$HOME/.local/share/dotsfile/wsl-bin\" ]] && (( n == 1 )) && echo marker:first_once
-	"
-
-	[ "$status" -eq 0 ]
-	[[ "$output" == *marker:first_once* ]]
-}
-
-@test "fish config puts the WSL gh wrapper directory first on PATH" {
-	link_repo_config
-	write_devbox_fish_stub
-	# 未登録の LM Studio があっても先頭を取り返されないこと
-	mkdir -p "$HOME/.local/share/dotsfile/wsl-bin" "$HOME/.lmstudio/bin"
-
-	run run_fish "
-		functions -e __pin_test_stubs
-		source '$HOME/.config/fish/config.fish'
-		echo \"first:\$PATH[1]\"
-	"
-
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"first:$HOME/.local/share/dotsfile/wsl-bin"* ]]
-}

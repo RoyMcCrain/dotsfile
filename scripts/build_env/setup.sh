@@ -154,8 +154,12 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 		break
 	done
 	link_managed "$BASE_DIR/scripts/wsl/op" "$HOME/.local/bin/op"
-	# ~/.local/bin は fish で devbox より後ろになるため、gh 専用ディレクトリを PATH 先頭に置く
-	link_managed "$BASE_DIR/scripts/wsl/gh" "$HOME/.local/share/dotsfile/wsl-bin/gh"
+	# 廃止した gh ラッパーのリンクを外す（gh は gh auth login の認証を使う）
+	wsl_gh="$HOME/.local/share/dotsfile/wsl-bin/gh"
+	if [[ -L "$wsl_gh" && $(readlink "$wsl_gh") == "$BASE_DIR/scripts/wsl/gh" ]]; then
+		rm -- "$wsl_gh"
+		rmdir "${wsl_gh%/gh}" 2>/dev/null || true
+	fi
 fi
 
 for item in settings.json statusline.sh; do link_managed "$BASE_DIR/claude/$item" "$HOME/.claude/$item"; done

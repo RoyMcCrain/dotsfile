@@ -161,7 +161,7 @@ WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet �
 
 WSL では `setup.sh` が `~/.local/bin/op` に `scripts/wsl/op` をリンクします。Linux 版 `op` は不要です。`op run --environment <ID> -- <cmd>` だけは Environment の変数名を `WSLENV`（Windows→WSL の `/u`）に載せ、`wsl.exe` 経由で WSL のコマンドを親の環境変数ごと起動します。秘密が1つでも届かなければ、親の同名の値で実行せず失敗します。それ以外は `op.exe` にそのまま渡します。複数アカウントがある場合は `--account` か `OP_ACCOUNT` を指定します。`--env-file` は未対応です。
 
-WSL では `setup.sh` が `~/.local/share/dotsfile/wsl-bin/gh` に `scripts/wsl/gh` をリンクし、fish/zsh/bash が PATH 先頭に置きます。`gh` は `GH_TOKEN` を 1Password Environment から取得し、カーネルの user keyring に `GH_OP_CACHE_TTL` 秒（既定 3600）だけ保持します。ディスクには書きません。`keyctl`（`sudo apt install keyutils`）が無い場合は毎回取得します。`gh auth login` は不要です。キャッシュを手動で破棄するには `keyctl purge -p user dotsfile:gh-token:` を実行します（gh 用の鍵だけを消します）。同じユーザーのプロセスは期限内ならこの鍵を読めます。参照先は `GH_OP_ENVIRONMENT` / `GH_OP_SECRET` / `GH_OP_ACCOUNT` で変更できます。
+`gh` は PAT を使わず、`gh auth login`（ブラウザー認証）で取得した OAuth トークンを使います。ログイン後に `gh auth status` を実行し、保存先が keyring になっていることを確認してください。以前の WSL 用 gh ラッパー（`~/.local/share/dotsfile/wsl-bin/gh`）のリンクは `setup.sh` が外します。
 
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
