@@ -282,12 +282,30 @@ EOF
 	printf 'synthetic op.exe\n' >"$op_exe"
 	mkdir -p "$REPO/scripts/wsl"
 	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
-	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/gh"
 	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
 	[ "$status" -eq 0 ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op.exe")" = "$op_exe" ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op")" = "$(realpath "$REPO")/scripts/wsl/op" ]
-	[ "$(readlink "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = "$(realpath "$REPO")/scripts/wsl/gh" ]
+}
+
+@test 'WSL removes the retired gh wrapper link but keeps foreign gh links' {
+	cat >"$BIN/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Linux synthetic-microsoft\n'
+EOF
+	chmod +x "$BIN/uname"
+	mkdir -p "$REPO/scripts/wsl" "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin"
+	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
+	ln -s "$(realpath "$REPO")/scripts/wsl/gh" "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
+	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	[ "$status" -eq 0 ]
+	[ ! -e "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin" ]
+
+	mkdir -p "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin"
+	ln -s /usr/bin/gh "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
+	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	[ "$status" -eq 0 ]
+	[ "$(readlink "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = /usr/bin/gh ]
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {
