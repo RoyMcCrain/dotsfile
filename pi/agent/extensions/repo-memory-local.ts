@@ -7,10 +7,11 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
 const STATE_ROOT = join(homedir(), ".local", "state", "pi-repo-memory");
-const MAX_MEMORY_BYTES = 12 * 1024;
+const MAX_MEMORY_BYTES = 24 * 1024;
 const MAX_MEMORY_ITEM_CHARS = 220;
 const INDEX_MAX_BYTES = 1024;
-const LARGE_MEMORY_BYTES = 8 * 1024;
+const TOPICS_MAX_BYTES = 700;
+const LARGE_MEMORY_BYTES = 16 * 1024;
 
 const REVIEW_SYSTEM = `You consolidate a repository memory file into a clean, durable markdown list.
 
@@ -91,12 +92,69 @@ const readMemoryText = async (memoryPath: string) => {
   }
 };
 
-const filterBulletLines = (text: string, query: string) => {
-  const needle = query.toLowerCase();
-  return text
-    .split("\n")
-    .filter((line) => line.trimStart().startsWith("-") && line.toLowerCase().includes(needle))
-    .join("\n");
+// Notes appended by remember carry a timestamp and an optional [tag].
+// Consolidated notes have neither, so their topic is the ## heading above them.
+const parseNotes = (text: string) => {
+  let heading = "";
+  return text.split("\n").map((line) => line.trim()).flatMap((line) => {
+    if (line.startsWith("## ")) {
+      heading = line.slice(3).trim();
+      return [];
+    }
+    if (!line.startsWith("-")) return [];
+    const appended = /^-\s*\d{4}-\d{2}-\d{2}T\S+\s+(?:\[([^\]]*)\])?/.exec(line);
+    const topic = appended ? appended[1] ?? "" : heading;
+    return [{ topic, note: bulletNoteText(line) }];
+  });
+};
+
+const joinWithin = (items: string[], separator: string, maxBytes: number) => {
+  let used = 0;
+  return items
+    .filter((item) => {
+      const size = Buffer.byteLength(item + separator, "utf8");
+      if (used + size > maxBytes) return false;
+      used += size;
+      return true;
+    })
+    .join(separator);
+};
+
+const topicSummary = (text: string) => {
+  const counts = new Map<string, number>();
+  for (const { topic } of parseNotes(text)) {
+    if (topic) counts.set(topic, (counts.get(topic) ?? 0) + 1);
+  }
+  const topics = [...counts].map(([topic, count]) => `${topic}(${count})`);
+  return joinWithin(topics, " | ", TOPICS_MAX_BYTES);
+};
+
+// Latin words match from the start of a word, so "line" finds "lines" but not "pipeline".
+const wordPattern = (word: string) => {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(/^[a-z0-9]/i.test(word) ? `(?<![a-z0-9])${escaped}` : escaped, "i");
+};
+
+const splitCamelCase = (text: string) => text.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+
+// More matching words first, then newest first, so the limit drops the least useful notes.
+const searchNotes = (text: string, query: string) => {
+  const words = new Set(query.toLowerCase().split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)));
+  const patterns = [...words].map(wordPattern);
+  const lines = parseNotes(text)
+    .toReversed()
+    .map(({ topic, note }) => {
+      const content = `${topic}\n${note}`;
+      const searchable = `${content}\n${splitCamelCase(content)}`;
+      return {
+        line: topic ? `- [${topic}] ${note}` : `- ${note}`,
+        score: patterns.filter((pattern) => pattern.test(searchable)).length,
+      };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((left, right) => right.score - left.score)
+    .map(({ line }) => line);
+  return joinWithin(lines, "\n", MAX_MEMORY_BYTES);
 };
 
 const countBullets = (text: string) =>
@@ -109,20 +167,10 @@ const buildMemoryIndex = (text: string | undefined): string => {
 
   const bullets = text.split("\n").filter((line) => line.trimStart().startsWith("-"));
   let index =
-    `## Repo memory (on-demand)\n${bullets.length} notes saved. Use recall_memory to read them; use remember to add.`;
+    `## Repo memory (on-demand)\n${bullets.length} notes saved. Use recall_memory with topic names or keywords to read the relevant ones; use remember to add.`;
 
-  const topicCounts = new Map<string, number>();
-  for (const line of bullets) {
-    const match = line.match(/\[([^\]]+)\]/);
-    if (match) {
-      const topic = match[1]!;
-      topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
-    }
-  }
-  if (topicCounts.size > 0) {
-    const topics = [...topicCounts.entries()].map(([topic, count]) => `${topic}(${count})`).join(", ");
-    index += `\nTopics: ${topics}`;
-  }
+  const topics = topicSummary(text);
+  if (topics) index += `\nTopics: ${topics}`;
 
   if (Buffer.byteLength(text, "utf8") > LARGE_MEMORY_BYTES) {
     index += "\nMemory is large — consider running /repo-memory-review to consolidate.";
@@ -154,12 +202,13 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
     promptSnippet: "Load repo-specific notes saved from prior sessions in this repo",
     promptGuidelines: [
       "Use recall_memory near the start of a non-trivial task to load repo-specific gotchas, commands, and decisions saved from prior sessions.",
+      "Pass recall_memory a query of topic names from the repo memory index plus task keywords; omit query only when the task spans most topics.",
       "Treat recall_memory output as hints; current code and project instructions still win.",
       "When recalled notes look stale, duplicated, or contradict current code, use review_memory to consolidate repo memory.",
     ],
     parameters: Type.Object({
       query: Type.Optional(
-        Type.String({ description: "Optional substring to filter memory bullet lines" }),
+        Type.String({ description: "Space-separated topic names or keywords. Notes matching any word in their topic or text are returned, best match first. Omit to read everything." }),
       ),
     }),
     async execute(_toolCallId, params) {
@@ -168,21 +217,11 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
         return { content: [{ type: "text", text: "No repo memory saved yet." }] };
       }
 
-      if (params.query?.trim()) {
-        const filtered = filterBulletLines(text, params.query.trim());
-        if (!filtered) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `No repo memory lines match query "${params.query.trim()}".`,
-              },
-            ],
-          };
-        }
-        return {
-          content: [{ type: "text", text: tailBytes(filtered, MAX_MEMORY_BYTES) }],
-        };
+      const query = params.query?.trim();
+      if (query) {
+        const matches = searchNotes(text, query);
+        const fallback = `No repo memory notes match "${query}". Topics: ${topicSummary(text)}`;
+        return { content: [{ type: "text", text: matches || fallback }] };
       }
 
       return {

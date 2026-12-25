@@ -574,9 +574,12 @@ Command errors surface via Pi's extension error UI.
 
 `repo-memory-local.ts` stores durable, repo-specific notes **outside** the repo
 (`~/.local/state/pi-repo-memory/<repo>-<hash>/memory.md`, `chmod 600`, never
-versioned). A small index is injected at `session_start`.
+versioned). A small index with topic names and note counts is injected at
+`session_start`, so the agent can recall only the relevant topics.
 
-- `recall_memory` — read saved notes (optional substring filter).
+- `recall_memory` — read saved notes. `query` takes space-separated topic names or
+  keywords; notes matching any word are returned, best match first. Without `query`
+  the whole file is returned.
 - `remember` — append one durable note (deduped; `[topic]` tag optional).
 - `review_memory` — **agent-callable** consolidation tool. Saying e.g. 「メモリ整理して」
   triggers it: it rewrites `memory.md` in one LLM pass (using the current model)
@@ -597,7 +600,7 @@ overwrites directly (no confirm); the slash command asks to confirm and reports
 before/after note counts. A cleanup failure after saving is reported as a success
 with a warning, not a failed consolidation; an already absent backup is harmless.
 The extension also nudges (session_start index) to consolidate once memory grows
-past ~8KB.
+past ~16KB.
 
 Focused regression tests (Node 24):
 

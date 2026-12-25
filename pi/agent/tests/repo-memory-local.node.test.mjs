@@ -592,3 +592,128 @@ for (
     }
   });
 }
+
+const topicMemory = [
+  "## jj workspaces",
+  "- Copy devbox.json first.",
+  "",
+  "## LINE integration",
+  "- Rich-menu links are shared.",
+  "- Safari can loop on liff.line.me.",
+  "",
+  "## Go, SQL tooling",
+  "- Keep sqlc pinned.",
+  "- 2020-01-01T00:00:00.000Z [Frontend testing] Safari needs real devices.",
+  "",
+].join("\n");
+
+const recall = async (pi, params = {}) =>
+  (await pi.tools.get("recall_memory").execute("", params)).content[0].text;
+
+test("index lists heading and tag topics with note counts", async (t) => {
+  const { root, pi } = await setup({ memory: topicMemory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.match(
+    await pi.indexPrompt(),
+    /Topics: jj workspaces\(1\) \| LINE integration\(2\) \| Go, SQL tooling\(1\) \| Frontend testing\(1\)/,
+  );
+});
+
+test("recall_memory returns every note under a matching topic", async (t) => {
+  const { root, pi } = await setup({ memory: topicMemory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.equal(
+    await recall(pi, { query: "line integration" }),
+    "- [LINE integration] Safari can loop on liff.line.me.\n- [LINE integration] Rich-menu links are shared.",
+  );
+});
+
+test("recall_memory puts notes matching more words first", async (t) => {
+  const { root, pi } = await setup({ memory: topicMemory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.equal(
+    await recall(pi, { query: "Safari testing" }),
+    "- [Frontend testing] Safari needs real devices.\n- [LINE integration] Safari can loop on liff.line.me.",
+  );
+});
+
+test("recall_memory without a match lists the topics to choose from", async (t) => {
+  const { root, pi } = await setup({ memory: topicMemory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const text = await recall(pi, { query: "kubernetes" });
+  assert.match(text, /No repo memory notes match "kubernetes"/);
+  assert.match(text, /LINE integration\(2\)/);
+});
+
+test("recall_memory keeps the best match when results exceed the limit", async (t) => {
+  const filler = Array.from({ length: 200 }, (_, i) => `- safari ${i} ${"x".repeat(200)}`);
+  const memory = ["## notes", "- safari webkit best", ...filler, ""].join("\n");
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const text = await recall(pi, { query: "safari webkit" });
+  assert.ok(text.startsWith("- [notes] safari webkit best\n"));
+  assert.ok(Buffer.byteLength(text, "utf8") <= 24 * 1024);
+});
+
+test("recall_memory without a query returns the whole file", async (t) => {
+  const { root, pi } = await setup({ memory: topicMemory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.equal(await recall(pi), topicMemory.trim());
+});
+
+test("an untagged remembered note does not join the heading above it", async (t) => {
+  const memory = "## Go tooling\n- Keep sqlc pinned.\n- 2020-01-01T00:00:00.000Z Safari caches redirects.\n";
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.match(await pi.indexPrompt(), /Topics: Go tooling\(1\)$/);
+  assert.equal(await recall(pi, { query: "go tooling" }), "- [Go tooling] Keep sqlc pinned.");
+  assert.equal(await recall(pi, { query: "safari" }), "- Safari caches redirects.");
+});
+
+test("an indented remembered note keeps its tag", async (t) => {
+  const memory = "## Go tooling\n  - 2020-01-01T00:00:00.000Z [LINE] Safari loops.\n";
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.equal(await recall(pi, { query: "safari" }), "- [LINE] Safari loops.");
+});
+
+test("recall_memory keeps the newest of equally relevant notes within the limit", async (t) => {
+  const filler = Array.from({ length: 200 }, (_, i) => `- safari ${i} ${"x".repeat(200)}`);
+  const memory = ["## notes", ...filler, "- safari newest", ""].join("\n");
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.ok((await recall(pi, { query: "safari" })).startsWith("- [notes] safari newest\n"));
+});
+
+test("recall_memory skips an oversized note but returns the others", async (t) => {
+  const memory = `## notes\n- safari short\n- safari ${"x".repeat(25 * 1024)}\n`;
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.equal(await recall(pi, { query: "safari" }), "- [notes] safari short");
+});
+
+for (const [query, note, matches] of [
+  ["line", "The deploy pipeline is slow", false],
+  ["test", "Testing needs Bun", true],
+  ["landing", "Check UpsertLandingLineUser", true],
+  ["upsertlandinglineuser", "Check UpsertLandingLineUser", true],
+  ["連携", "LINE連携を確認する", true],
+  ["| -", "Keep a - b | c", false],
+  ["c++ (a.b", "Build C++ first", true],
+  ["a.b", "Use aXb here", false],
+]) {
+  test(`recall_memory query "${query}" ${matches ? "matches" : "ignores"} "${note}"`, async (t) => {
+    const { root, pi } = await setup({ memory: `## misc\n- ${note}\n` });
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const text = await recall(pi, { query });
+    assert.equal(text.startsWith("- [misc]"), matches);
+  });
+}
+
+test("topic lists stay small and keep the index header", async (t) => {
+  const memory = Array.from({ length: 500 }, (_, i) => `## topic number ${i}\n- note ${i}\n`).join("");
+  const { root, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.match(await pi.indexPrompt(), /## Repo memory \(on-demand\)\n500 notes saved/);
+  assert.ok(Buffer.byteLength(await recall(pi, { query: "kubernetes" }), "utf8") <= 1024);
+});
