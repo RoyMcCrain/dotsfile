@@ -1,7 +1,11 @@
 #!/usr/bin/env bun
 import { Database } from "bun:sqlite";
 
-type Side = { remainingPercent?: number; unavailable?: string };
+type Side = {
+  remainingPercent?: number;
+  unavailable?: string;
+  expiringSoon?: true;
+};
 type Usage = { claude: Side; openai: Side };
 type Decision = {
   role?: string;
@@ -13,15 +17,18 @@ type Decision = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isValidRemaining = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 &&
+  value <= 100;
+
 const parseSide = (value: unknown): Side | undefined => {
   if (!isRecord(value)) return undefined;
   const side = value;
   if (typeof side.remainingPercent === "number") {
-    return Number.isFinite(side.remainingPercent) &&
-        side.remainingPercent >= 0 &&
-        side.remainingPercent <= 100
-      ? { remainingPercent: side.remainingPercent }
-      : undefined;
+    if (!isValidRemaining(side.remainingPercent)) return undefined;
+    const parsed: Side = { remainingPercent: side.remainingPercent };
+    if (side.expiringSoon === true) parsed.expiringSoon = true;
+    return parsed;
   }
   const allowed = ["unknown", "malformed", "auth", "unavailable"];
   return typeof side.unavailable === "string" &&
@@ -65,7 +72,25 @@ const decideWithUnknown = (
   };
 };
 
+const decideExpiring = (usage: Usage): Decision | undefined => {
+  const claude = usage.claude.remainingPercent;
+  const openai = usage.openai.remainingPercent;
+  const claudeExpiring = usage.claude.expiringSoon === true &&
+    claude !== undefined && claude > 0;
+  const openaiExpiring = usage.openai.expiringSoon === true &&
+    openai !== undefined && openai > 0;
+  if (claudeExpiring === openaiExpiring) return undefined;
+  return {
+    role: claudeExpiring ? "impl.haiku" : "impl.luna",
+    reason: "weekly quota expiring soon",
+    claude,
+    openai,
+  };
+};
+
 export const decideRole = (usage: Usage): Decision => {
+  const expiring = decideExpiring(usage);
+  if (expiring) return expiring;
   const claude = usage.claude.remainingPercent;
   const openai = usage.openai.remainingPercent;
   if (claude === undefined || openai === undefined) {

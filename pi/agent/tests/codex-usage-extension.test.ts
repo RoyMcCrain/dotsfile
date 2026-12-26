@@ -538,6 +538,59 @@ describe("startup model choice", () => {
     }
   });
 
+  test("a weekly quota expiring within 48 hours is preferred unless both are", async () => {
+    const hoursFromNow = (hours: number) => Date.now() / 1000 + hours * 3600;
+    const cases: [
+      claude: [remaining: number, hours: number],
+      codex: [remaining: number, hours: number],
+      switches: boolean,
+    ][] = [
+      [[40, 36], [80, 72], true],
+      [[90, 72], [40, 36], false],
+      [[40, 36], [80, 36], false],
+      [[80, 36], [40, 36], true],
+    ];
+    for (const [claudeQuota, codexQuota, switches] of cases) {
+      const { fake } = await start({
+        claude: Promise.resolve<UsageRow>({
+          provider: "Claude",
+          status: "ok",
+          windows: [{
+            label: "7d",
+            remainingPercent: claudeQuota[0],
+            resetsAt: hoursFromNow(claudeQuota[1]),
+          }],
+        }),
+        codex: Promise.resolve({
+          primary: {
+            usedPercent: 100 - codexQuota[0],
+            windowDurationMins: 10_080,
+            resetsAt: hoursFromNow(codexQuota[1]),
+          },
+        }),
+      });
+      assertEquals(fake.selectedModels, switches ? [opus] : []);
+    }
+  });
+
+  test("an expiring weekly quota is not preferred while its 5h window is exhausted", async () => {
+    const { fake } = await start({
+      claude: Promise.resolve<UsageRow>({
+        provider: "Claude",
+        status: "ok",
+        windows: [
+          { label: "5h", remainingPercent: 0 },
+          {
+            label: "7d",
+            remainingPercent: 40,
+            resetsAt: Date.now() / 1000 + 3600,
+          },
+        ],
+      }),
+    });
+    assertEquals(fake.selectedModels, []);
+  });
+
   test("blocked starts keep the bootstrap, while allowed variants still switch", async () => {
     const cases: [options: StartOptions, switches: boolean][] = [
       [{ args: ["--model", "x"] }, false],

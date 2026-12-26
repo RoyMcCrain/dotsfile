@@ -65,7 +65,7 @@ bash "$HOME/.agents/skills/impl/scripts/run_impl.sh" --role impl.muse --share-wi
 - `--files` は作業ツリー基準の通常テキストファイルを 1 行 1 件で列挙する。`.git`・`.jj`・`.pi`・`node_modules`・`.env*`・認証/秘密らしい名前、symlink、作業ツリー外への解決は拒否される。
 - Pi では `/skill:impl` の依頼文に共有承認を書ける。Muse セッションでは `impl.muse` の指定を省略できる。
 - Meta に送信するのは、ユーザーが明示的に承認した関連 OSS 入力だけ。秘密・個人情報・共有権限のない内容は送らない。Meta では送信内容が学習に使われる可能性があり、ローカル検査で秘密をすべて検出できるわけではない。
-- 既定ポリシーは `impl.default`。Claude OAuth の five-hour / seven-day 利用率と Codex CLI の primary / secondary quota を読み取り、各側の最小 remaining percentage を比較する。OpenAI 値は Luna の per-app quota ではなく Codex reference。片側不明なら既知の正の側を選び、片側が既知 0・他方不明なら不明側を選ぶ。両方 0 は dispatch 前に失敗
+- 既定ポリシーは `impl.default`。Claude OAuth の five-hour / seven-day 利用率と Codex CLI の primary / secondary quota を読み取り、各側の最小 remaining percentage を比較する。ただし、週次（7d）枠の残量が30%以上で48時間以内にリセットされる側が片方だけなら、残量の比較より優先してその側を選ぶ（5h 枠などを使い切っている場合は除く）。両方が該当する場合は通常の比較に戻る。OpenAI 値は Luna の per-app quota ではなく Codex reference。片側不明なら既知の正の側を選び、片側が既知 0・他方不明なら不明側を選ぶ。両方 0 は dispatch 前に失敗
 - 同率または両側不明時のみ runs root ごとの SQLite 交互選択を消費し、新しい root は Haiku から開始する。優先度による選択は turn を進めない。fallback 選択後の失敗（選択された provider の拡張不足も含む）は割り当て済み turn を消費する。固定 role は usage query も turn 消費もしない
 - 照会先の失敗は unavailable として扱うが、collector 自体の実行異常や不正な snapshot はインストール・プログラム異常を隠さず停止する
 - Catalog の `impl.default` resolver は後方互換のため単一 Luna model を返す。ランナーのみ quota-aware policy を適用し、候補はそれぞれ `impl.haiku` / `impl.luna` resolver で解決・検証する
@@ -118,7 +118,7 @@ bash "$HOME/.agents/skills/impl/scripts/report_complexity.sh"
 
 ## モデル
 
-- 既定ポリシー: **`impl.default`**（利用可能 quota 優先、同率・両方不明時は交互 fallback）
+- 既定ポリシー: **`impl.default`**（48時間以内にリセットされる週次枠の残り30%以上を優先し、次に利用可能 quota を比較。同率・両方不明時は交互 fallback）
 - `resolve-model.sh impl.default` は互換性のため legacy Luna model を返すだけで、quota policy を表さない。実際の各候補は `resolve-model.sh impl.haiku` と `resolve-model.sh impl.luna` で確認する
 - 候補モデルの変更: `pi/agent/model-roles.json` の `impl.haiku` / `impl.luna` の `.pi` を編集する。`impl.default.pi` は直接 resolver の互換用であり、runner の既定候補には影響しない
 

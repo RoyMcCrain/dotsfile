@@ -3,8 +3,13 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { queryCodexUsage } from "../../../pi/agent/lib/codex-usage.ts";
+import { isExpiringSoon } from "../../../pi/agent/lib/expiring-quota.ts";
 
-type Side = { remainingPercent?: number; unavailable?: string };
+type Side = {
+  remainingPercent?: number;
+  unavailable?: string;
+  expiringSoon?: true;
+};
 export type ImplUsage = { claude: Side; openai: Side };
 type RecordValue = Record<string, unknown>;
 
@@ -19,9 +24,27 @@ const remaining = (windows: unknown[]) => {
   return values.length ? 100 - Math.max(...values) : undefined;
 };
 
-export const parseClaudeUsage = (value: unknown): Side => {
+const weeklyExpiring = (used: unknown, resetsAt: unknown, now: number) => {
+  const remainingPercent = remaining([used]);
+  if (remainingPercent === undefined || typeof resetsAt !== "number") {
+    return false;
+  }
+  return isExpiringSoon({ remainingPercent, resetsAt }, now);
+};
+
+const claudeExpiring = (weekly: unknown, now: number) => {
+  if (!isRecord(weekly) || typeof weekly.resets_at !== "string") return false;
+  const resetsAt = Date.parse(weekly.resets_at) / 1000;
+  return weeklyExpiring(weekly.utilization, resetsAt, now);
+};
+
+export const parseClaudeUsage = (value: unknown, now = Date.now()): Side => {
   if (!isRecord(value)) return { unavailable: "malformed" };
-  return sideFromWindows([value.five_hour, value.seven_day]);
+  const side = sideFromWindows([value.five_hour, value.seven_day]);
+  if (side.remainingPercent === undefined) return side;
+  return claudeExpiring(value.seven_day, now)
+    ? { ...side, expiringSoon: true }
+    : side;
 };
 
 const sideFromWindows = (windows: unknown[]): Side => {
@@ -39,15 +62,18 @@ const sideFromWindows = (windows: unknown[]): Side => {
     : { remainingPercent: score };
 };
 
-export const parseCodexUsage = (value: unknown): Side => {
+const codexExpiring = (windows: RecordValue[], now: number) => {
+  const weekly = windows.find((window) => window.windowDurationMins === 10_080);
+  return weeklyExpiring(weekly?.usedPercent, weekly?.resetsAt, now);
+};
+
+export const parseCodexUsage = (value: unknown, now = Date.now()): Side => {
   if (!isRecord(value)) return { unavailable: "unknown" };
-  const percentages = [value.primary, value.secondary].flatMap((window) => {
-    if (!isRecord(window)) return [];
-    return [window.usedPercent];
-  });
-  const score = remaining(percentages);
-  return score === undefined
-    ? { unavailable: "unknown" }
+  const windows = [value.primary, value.secondary].filter(isRecord);
+  const score = remaining(windows.map((window) => window.usedPercent));
+  if (score === undefined) return { unavailable: "unknown" };
+  return codexExpiring(windows, now)
+    ? { remainingPercent: score, expiringSoon: true }
     : { remainingPercent: score };
 };
 
