@@ -17,24 +17,6 @@ depends = ['nvim-web-devicons']
 lua_add = 'require("plugins.lualine").setup()'
 
 #----------------------------------------------------------------------------------#
-# LSP
-#----------------------------------------------------------------------------------#
-[[plugins]]
-repo = 'neovim/nvim-lspconfig'
-depends = ['ddc-source-lsp', 'lazydev.nvim', 'nvim-navic']
-lua_add = 'require("plugins.nvim-lspconfig").setup()'
-
-[[plugins]]
-repo = 'Shougo/ddc-source-lsp'
-
-[[plugins]]
-repo = 'folke/lazydev.nvim'
-lua_add = 'require("lazydev").setup()'
-
-[[plugins]]
-repo = 'SmiteshP/nvim-navic'
-
-#----------------------------------------------------------------------------------#
 # インデント補助
 #----------------------------------------------------------------------------------#
 [[plugins]]

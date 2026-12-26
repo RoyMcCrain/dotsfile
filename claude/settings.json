@@ -52,7 +52,7 @@
     "sentry@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "gopls-lsp@claude-plugins-official": true,
-    "lua-lsp@claude-plugins-official": true,
+    "lua-lsp@claude-plugins-official": false,
     "security-guidance@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": true,
     "dbt@dbt-agent-marketplace": false,

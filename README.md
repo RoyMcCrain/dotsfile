@@ -55,11 +55,11 @@ Deno と Bun は、公開から `versions.json` の `min_age_days`（3 日）を
 
 Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。pull で `versions.json` が変わったときは、固定された版をそのまま入れる `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（配布元には問い合わせず、`versions.json` も書き換えない）。
 
-### pnpm / LSP
+### pnpm / gopls
 
 `devbox/devbox.json`で管理：
 - pnpm: nixpkgsパッケージ
-- LSP: nixpkgsパッケージ
+- gopls: nixpkgsパッケージ（Claude Code の gopls-lsp プラグインと、Pi の MCP サーバー `gopls mcp` で使用）
 
 ## AI Tools
 
