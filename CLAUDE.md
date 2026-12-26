@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-dotfiles repository for macOS/WSL2 development environment. Uses devbox for tool management, dpp.vim (TypeScript/Deno) for Neovim plugin management, and jujutsu (jj) as git-compatible VCS.
+dotfiles repository for macOS/WSL2 development environment. Uses devbox for tool management, goda-pm.vim (Go) for Neovim plugin management, and jujutsu (jj) as git-compatible VCS.
 
 ## Required Tools (MUST)
 
@@ -23,18 +23,21 @@ devbox global run setup-npm             # Install npm global packages (neovim, t
 
 ### Neovim Configuration
 ```bash
-deno lint                # Lint TypeScript plugin configs
-deno fmt                 # Format TypeScript plugin configs
-deno cache nvim/dpp.config.ts  # Cache Deno dependencies
+# nvim/goda-pm, nvim/goda-cmp, nvim/goda-fi are separate Go modules
+go -C nvim/goda-fi test ./...
+go -C nvim/goda-fi vet ./...
 
 # In Neovim
-:call dpp#install()      # Install plugins
-:call dpp#make_state()   # Rebuild plugin state
+:PmInstall   # Install plugins
+:PmUpdate    # Update plugins
+:PmRefresh   # Rebuild plugin state
+:PmClean     # Remove unused plugins
 ```
 
-### Troubleshooting dpp/Deno
+### Troubleshooting goda
 ```bash
-rm -fr ~/.cache/deno ~/.cache/dpp  # Clear cache on plugin errors
+rm -fr ~/.cache/goda-pm ~/.cache/nvim/goda-{pm,cmp,fi}  # Clear plugins and built binaries
+# Then: start Neovim, wait for the state, restart, :PmInstall, restart
 ```
 
 ### AI Commit (LM Studio)
@@ -45,11 +48,10 @@ rm -fr ~/.cache/deno ~/.cache/dpp  # Clear cache on plugin errors
 ## Structure
 
 - `/nvim/` - Neovim config
-  - `dpp.config.ts` - Plugin manager config (TypeScript)
+  - `/goda-pm/`, `/goda-cmp/`, `/goda-fi/` - Plugin manager, completion and finder configs (Go modules, built on demand)
   - `init.lua` - Main Neovim config
   - `/lua/plugins/` - Lua plugin configs
   - `/toml/` - Plugin definitions (TOML)
-  - `/denops/` - Deno plugins
 - `/fish/` - Fish shell config
   - `config.fish`, `abbreviations.fish`, `/functions/`
 - `/devbox/devbox.json` - Tool definitions (symlinked to ~/.local/share/devbox/global/default/)
@@ -67,7 +69,7 @@ rm -fr ~/.cache/deno ~/.cache/dpp  # Clear cache on plugin errors
 ## Architecture
 
 ### Neovim
-- **dpp.vim** plugin manager with Deno runtime
+- **goda-pm.vim** plugin manager on goda.vim (Go)
 - Lazy-loaded plugins via TOML definitions
 
 ### Tool Management

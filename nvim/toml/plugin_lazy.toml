@@ -1,104 +1,38 @@
 #----------------------------------------------------------------------------------#
-# ddu 検索ツール
+# goda-fi 検索ツール
 #----------------------------------------------------------------------------------#
 [[plugins]]
-repo = 'Shougo/ddu.vim'
-lua_source = 'require("plugins.ddu").setup()'
+repo = 'Shougo/goda-fi.vim'
+lua_source = 'require("plugins.goda-fi").setup()'
 on_event = 'BufRead'
 
 [[plugins]]
-repo = 'Shougo/ddu-ui-ff'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-file_rec'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-kind-file'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-kind-word'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-filter-matcher_substring'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'shun/ddu-source-rg'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'shun/ddu-source-buffer'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'lambdalisue/mr.vim'
-on_source = 'ddu-source-mr'
-
-[[plugins]]
-repo = 'kuuote/ddu-source-mr'
-on_source = 'ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-register'
-on_source = 'ddu.vim'
+repo = 'Shougo/goda-fi-ui-ff.vim'
+on_source = 'goda-fi.vim'
 
 #----------------------------------------------------------------------------------#
-# ddc 補完ツール
+# goda-cmp 補完ツール
 #----------------------------------------------------------------------------------#
 [[plugins]]
-repo = 'Shougo/ddc.vim'
-lua_source = 'require("plugins.ddc").setup()'
-on_event = ['InsertEnter', 'CmdlineEnter' ]
+repo = 'Shougo/goda-cmp.vim'
+lua_source = 'require("plugins.goda-cmp").setup()'
+on_event = ['InsertEnter', 'CmdlineEnter']
 
 [[plugins]]
-repo = 'Shougo/ddc-ui-pum'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'Shougo/ddc-matcher_head'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'matsui54/ddc-matcher_fuzzy'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'Shougo/ddc-sorter_rank'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'matsui54/ddc-buffer'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'Shougo/ddc-converter_remove_overlap'
-on_source = 'ddc.vim'
+repo = 'Shougo/goda-cmp-ui-pum.vim'
+on_source = 'goda-cmp.vim'
 
 [[plugins]]
 repo = 'Shougo/pum.vim'
-on_source = 'ddc-ui-pum'
-
-[[plugins]]
-repo = 'Shougo/ddc-source-cmdline'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'Shougo/ddc-source-cmdline_history'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'Shougo/ddc-source-around'
-on_source = 'ddc.vim'
+on_source = 'goda-cmp-ui-pum.vim'
 
 #----------------------------------------------------------------------------------#
 # syntax highlight
 #----------------------------------------------------------------------------------#
 [[plugins]]
 repo = 'nvim-treesitter/nvim-treesitter'
+# main ブランチは nvim-treesitter.configs を廃止したため、master に固定する
+rev = 'master'
 hook_post_update = 'TSUpdate'
 lua_source = 'require("plugins.nvim-treesitter").setup()'
 merged = 0
@@ -123,4 +57,3 @@ lua_source = 'require("nvim-autopairs").setup({})'
 repo = 'windwp/nvim-ts-autotag'
 on_event = 'InsertEnter'
 lua_source = 'require("nvim-ts-autotag").setup({})'
-

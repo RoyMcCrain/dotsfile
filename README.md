@@ -43,7 +43,7 @@ refresh-global  # devboxが自動定義するalias
 
 ### Runtime versions
 
-Node.js 26、Deno、Bun、Eclipse Temurin JDK 21 は、`devbox/runtime-packages` の flake で公式バイナリをインストールする。バージョン、URL、SHA-256 は `versions.json` にあり、`flake.nix` が読み込む。
+Node.js 26、Bun、Eclipse Temurin JDK 21 は、`devbox/runtime-packages` の flake で公式バイナリをインストールする。バージョン、URL、SHA-256 は `versions.json` にあり、`flake.nix` が読み込む。
 
 最新版と公式チェックサムを取得して更新するには、次のコマンドを実行する。更新後、変更分を `nix build` して起動を確認し、global 側へコピーして `devbox global install` を実行する。更新の確認だけなら `--check` を指定し、更新がある場合は終了コード 10 が返る。
 
@@ -51,7 +51,7 @@ Node.js 26、Deno、Bun、Eclipse Temurin JDK 21 は、`devbox/runtime-packages`
 ./scripts/build_env/update_runtimes.sh --install
 ```
 
-Deno と Bun は、公開から `versions.json` の `min_age_days`（3 日）を過ぎたリリースの中で最新のものを選ぶ。待機中の新しい版があれば、更新スクリプトの出力に表示される。セキュリティ修正などで急ぐときは `--now deno` または `--now bun` で待機を無視できる。Node.js と Temurin は待機なしで最新を選ぶ。
+Bun は、公開から `versions.json` の `min_age_days`（3 日）を過ぎたリリースの中で最新のものを選ぶ。待機中の新しい版があれば、更新スクリプトの出力に表示される。セキュリティ修正などで急ぐときは `--now bun` で待機を無視できる。Node.js と Temurin は待機なしで最新を選ぶ。
 
 Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。pull で `versions.json` が変わったときは、固定された版をそのまま入れる `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（配布元には問い合わせず、`versions.json` も書き換えない）。
 

@@ -13,11 +13,11 @@
 ## パフォーマンス最適化
 
 - 大きなファイルでは `WW` (nowrap) で折り返しを無効化
-- dduの検索は対象を絞って使用
+- goda-fiの検索は対象を絞って使用
 
 ## カスタマイズのヒント
 
 - Leader キーは Space に設定（変更可能）
 - BEAKL-15p配列用の設定は init.lua で調整可能
 - プラグイン設定は nvim/plugins/ ディレクトリで管理
-- dpp.vim設定は TypeScript で記述（nvim/dpp/）
+- プラグイン管理は goda-pm（Go）で、設定は nvim/goda-pm/ に書く

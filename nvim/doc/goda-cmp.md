@@ -1,6 +1,6 @@
-# ddc.vim - 自動補完
+# goda-cmp.vim - 自動補完
 
-Insert モードで自動的に動作
+Insert モードで自動的に動作（コマンドラインは `:` と `;` で有効化）
 
 ## キーマッピング
 
@@ -29,11 +29,11 @@ Insert モードで自動的に動作
 
 | コマンド | 説明 |
 |----------|------|
-| `:call ddc#enable()` | ddc.vimを有効化 |
-| `:call ddc#disable()` | ddc.vimを無効化 |
-| `:call ddc#custom#patch_global()` | グローバル設定を変更 |
-| `:call ddc#custom#patch_filetype()` | ファイルタイプ別設定 |
-| `:call ddc#enable_cmdline_completion()` | コマンドライン補完を有効化 |
+| `:call goda_cmp#enable()` | goda-cmpを有効化 |
+| `:call goda_cmp#disable()` | goda-cmpを無効化 |
+| `:call goda_cmp#patch_global()` | グローバル設定を変更 |
+| `:call goda_cmp#enable_cmdline()` | コマンドライン補完を有効化 |
+| `:call goda#rebuild('cmp')` | goda-cmpの設定を再ビルド |
 | `:call pum#map#confirm()` | 補完候補を確定 |
 | `:call pum#map#cancel()` | 補完をキャンセル |
 | `:call pum#map#insert_relative()` | 相対位置の候補を選択 |
@@ -45,22 +45,25 @@ Insert モードで自動的に動作
   - 別バッファからも補完
   - 制限: 5MB
 - **cmdline** - コマンドライン補完（マーク: CMD）
-- **cmdline-history** - コマンド履歴補完（マーク: H）
+- **cmdlinehistory** - コマンド履歴補完（マーク: H）
 - **around** - カーソル周辺の単語補完（マーク: A）
 
 ## 設定詳細
 
+設定は `nvim/goda-cmp/main.go`（Goのモジュール）で行います。
+ビルド後の実行ファイルは `$XDG_CACHE_HOME/nvim/goda-cmp/` に出力されます。
+
 ### マッチャー・ソーター・コンバーター
-- **matcher_fuzzy** - ファジーマッチング（camelCase対応）
-- **sorter_rank** - ランクベースのソート
-- **converter_remove_overlap** - 重複項目の削除
+- **matcherhead** - 入力の先頭に一致する候補を残す（大文字小文字を区別しない。大文字を入力すると区別する）
+- **sorterrank** - ランクベースのソート
+- **converterremoveoverlap** - 重複項目の削除
 
 ## 使用例
 
 ```vim
 " 通常の補完
 " Insertモードで文字を入力すると自動的に補完が表示される
-" C-nで次の候補、C-pで前の候補、C-kで確定
+" C-nで次の候補、C-kで確定
 
 " コマンドライン補完
 " :またはで開始すると自動的に補完が有効化

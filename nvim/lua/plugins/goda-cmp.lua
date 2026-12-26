@@ -1,46 +1,14 @@
 local M = {}
 
 M.setup = function()
-  -- シンプルなddc設定（enum補完の複雑な設定を削除）
-  vim.fn['ddc#custom#patch_global']({
-    ui = 'pum',
-    autoCompleteEvents = {
-      'InsertEnter', 'TextChangedI', 'TextChangedP', 'CmdlineChanged'
-    },
-    cmdlineSources = {
-      [':'] = { 'cmdline', 'cmdline_history', 'around' }
-    }
-  })
+  -- goda-cmp は実行ファイルがないと補完を始めないため、初回だけ先にビルドする
+  if vim.fn.executable(vim.fn.stdpath('cache') .. '/goda-cmp/goda-cmp') == 0 then
+    vim.cmd('runtime autoload/goda_cmp.vim')
+    vim.fn['goda#rebuild']('cmp')
+  end
+  vim.fn['goda_cmp#enable']()
 
-  vim.fn['ddc#custom#patch_global']('sources', { 'buffer' })
-
-  vim.fn['ddc#custom#patch_global']('sourceOptions', {
-    buffer = { mark = 'B' },
-    cmdline = { mark = 'CMD' },
-    ['cmdline-history'] = { mark = 'H' },
-    around = { mark = 'A' },
-    _ = {
-      matchers = { 'matcher_fuzzy' },
-      sorters = { 'sorter_rank' },
-      converters = { 'converter_remove_overlap' },
-    },
-  })
-
-  vim.fn['ddc#custom#patch_global']('sourceParams', {
-    buffer = {
-      requireSameFiletype = false,
-      limitBytes = 5000000,
-      fromAltBuf = true,
-      forceCollect = true,
-    }
-  })
-
-  vim.fn['ddc#custom#patch_global']('filterParams', {
-    matcher_fuzzy = { camelcase = true },
-  })
-
-  vim.fn['ddc#enable']()
-
+  -- pum の操作は goda-cmp の補完中に効く
   vim.keymap.set('i', '<C-n>', '<Cmd>call pum#map#insert_relative(+1)<CR>', { noremap = true })
   vim.keymap.set('i', '<C-p>', '<Cmd>call pum#map#insert_relative(-1)<CR>', { noremap = true })
   vim.keymap.set('i', '<C-k>', '<Cmd>call pum#map#confirm()<CR>', { noremap = true })
@@ -69,14 +37,14 @@ M.setup = function()
     vim.keymap.set('c', '<C-e>', '<Cmd>lua vim.fn["pum#map#cancel"]()<CR>', { noremap = true })
 
     vim.api.nvim_create_autocmd('User', {
-      pattern = 'DDCCmdlineLeave',
+      pattern = 'GodaCmpCmdlineLeave',
       callback = function()
         CommandlinePost()
       end,
       once = true,
     })
 
-    vim.fn['ddc#enable_cmdline_completion']()
+    vim.fn['goda_cmp#enable_cmdline']()
   end
 end
 
