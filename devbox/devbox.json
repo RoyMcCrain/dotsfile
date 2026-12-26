@@ -34,7 +34,6 @@
     "vtsls@latest",
     "pnpm@latest",
     "git@latest",
-    "cursor-cli@latest",
     "wget@latest",
     "gettext@latest",
     "shopify-cli@latest",

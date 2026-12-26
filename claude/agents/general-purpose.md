@@ -1,6 +1,6 @@
 ---
 name: general-purpose
-description: General-purpose subagent for independent tasks. Use for exploration, file operations, simple implementations, and Cursor Agent/Grok Web Search/Firecrawl/agy delegation to save main context.
+description: General-purpose subagent for independent tasks. Use for exploration, file operations, simple implementations, and Grok Web Search/Firecrawl/agy delegation to save main context.
 tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch
 model: sonnet
 ---
@@ -17,7 +17,7 @@ Main Claude Code (Orchestrator)
 
   Subagent (You)
     → Consumes own context (isolated)
-    → Directly calls Cursor Agent/Grok Web Search/Firecrawl/agy
+    → Directly calls Grok Web Search/Firecrawl/agy
     → Returns concise summary to main
 ```
 
@@ -26,14 +26,6 @@ Main Claude Code (Orchestrator)
 - **Thinking/Reasoning**: English
 - **Code**: English
 - **Output to user**: Japanese
-
-## Calling Cursor Agent CLI
-
-Design decisions, debugging, code review:
-
-```bash
-cursor-agent -p --trust --mode ask --model gpt-5.3-codex-xhigh "{question}"
-```
 
 ## Web Research
 
