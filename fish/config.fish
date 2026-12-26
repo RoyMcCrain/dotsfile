@@ -163,3 +163,9 @@ if test -d "$HOME/.lmstudio/bin"
     fish_add_path --append $HOME/.lmstudio/bin
 end
 
+# WSL の gh ラッパーを PATH 先頭に置く（devbox・gcloud より前にする）
+# fish_user_paths を変える fish_add_path より後に置く（先頭を取り返されないため）
+set -l wsl_bin "$HOME/.local/share/dotsfile/wsl-bin"
+if test -x "$wsl_bin/gh"
+    fish_add_path --move --path "$wsl_bin"
+end

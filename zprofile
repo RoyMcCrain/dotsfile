@@ -19,6 +19,15 @@ if [ -n "${PNPM_HOME:-}" ]; then
     *) PATH="${PATH}:${PNPM_HOME}/bin" ;;
   esac
 fi
+# WSL の gh ラッパーを先頭に置く（再読み込みしても重複させない）
+wsl_bin="$HOME/.local/share/dotsfile/wsl-bin"
+if [ -x "$wsl_bin/gh" ]; then
+  PATH=":${PATH}:"
+  PATH=${PATH//":${wsl_bin}:"/:}
+  PATH=${PATH#:}
+  PATH="${wsl_bin}:${PATH%:}"
+fi
+unset wsl_bin
 export PATH
 
 # direnv: login 非interactive shell（Claude/Zed の Bash）では precmd hook が発火しない。

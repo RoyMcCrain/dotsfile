@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# WSL の gh ラッパー。GNOME Keyring を必要なときに解除します。
+set -euo pipefail
+
+self=$(readlink -f "${BASH_SOURCE[0]}")
+
+find_real_gh() {
+	local dir candidate
+	local -a dirs
+	IFS=: read -r -a dirs <<<"$PATH"
+	for dir in "${dirs[@]}"; do
+		candidate="$dir/gh"
+		[[ -f $candidate && -x $candidate ]] || continue
+		if [[ $(readlink -f "$candidate") != "$self" ]]; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	return 1
+}
+
+is_public_subcommand() {
+	case ${1:-} in
+	'' | __complete | __completeNoDesc | completion | --version | version | help | --help | -h) return 0 ;;
+	esac
+	local arg
+	for arg in "$@"; do
+		case $arg in
+		--) return 1 ;;
+		# gh auth などでは -h はホスト名の指定。
+		--help) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+main() {
+	local real_gh
+	real_gh=$(find_real_gh) || {
+		printf 'gh: 本物の gh が PATH に見つかりません\n' >&2
+		exit 127
+	}
+	if [[ -n ${GH_TOKEN:-} || -n ${GITHUB_TOKEN:-} ]] || is_public_subcommand "$@"; then
+		exec "$real_gh" "$@"
+	fi
+	/usr/bin/python3 -I "${self%/*}/gh-keyring.py" || exit $?
+	exec "$real_gh" "$@"
+}
+
+main "$@"

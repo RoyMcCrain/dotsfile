@@ -315,24 +315,27 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/op")" = "$(realpath "$REPO")/scripts/wsl/op" ]
 }
 
-@test 'WSL removes the retired gh wrapper link but keeps foreign gh links' {
-	cat >"$BIN/uname" <<'EOF'
-#!/usr/bin/env bash
-printf 'Linux synthetic-microsoft\n'
-EOF
-	chmod +x "$BIN/uname"
+@test 'WSL links the gh keyring wrapper and keeps foreign gh links and files' {
+	stub_kernel Linux 6.6.0-microsoft-standard-WSL2
 	mkdir -p "$REPO/scripts/wsl" "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin"
 	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
-	ln -s "$(realpath "$REPO")/scripts/wsl/gh" "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
-	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/gh"
+	run run_setup
 	[ "$status" -eq 0 ]
-	[ ! -e "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin" ]
+	[ "$(readlink "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = "$(realpath "$REPO")/scripts/wsl/gh" ]
 
-	mkdir -p "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin"
+	rm -- "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
 	ln -s /usr/bin/gh "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
-	run env -i HOME="$HOME_FIXTURE" PATH="$PATH" WIN_USERS_DIR="$TEST_ROOT/Users" bash "$REPO/scripts/build_env/setup.sh"
+	run run_setup
 	[ "$status" -eq 0 ]
 	[ "$(readlink "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = /usr/bin/gh ]
+
+	rm -- "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
+	printf 'foreign gh\n' >"$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh"
+	run run_setup
+	[ "$status" -eq 0 ]
+	[ ! -L "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh" ]
+	[ "$(<"$HOME_FIXTURE/.local/share/dotsfile/wsl-bin/gh")" = 'foreign gh' ]
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {

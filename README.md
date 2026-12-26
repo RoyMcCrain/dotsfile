@@ -161,7 +161,23 @@ WSL から Windows 側 Desktop を使う場合、Windows 版 `op.exe`（WinGet �
 
 WSL では `setup.sh` が `~/.local/bin/op` に `scripts/wsl/op` をリンクします。Linux 版 `op` は不要です。`op run --environment <ID> -- <cmd>` だけは Environment の変数名を `WSLENV`（Windows→WSL の `/u`）に載せ、`wsl.exe` 経由で WSL のコマンドを親の環境変数ごと起動します。秘密が1つでも届かなければ、親の同名の値で実行せず失敗します。それ以外は `op.exe` にそのまま渡します。複数アカウントがある場合は `--account` か `OP_ACCOUNT` を指定します。`--env-file` は未対応です。
 
-`gh` は PAT を使わず、`gh auth login`（ブラウザー認証）で取得した OAuth トークンを使います。ログイン後に `gh auth status` を実行し、保存先が keyring になっていることを確認してください。以前の WSL 用 gh ラッパー（`~/.local/share/dotsfile/wsl-bin/gh`）のリンクは `setup.sh` が外します。
+WSLでは、`gh auth login`で取得したOAuthトークンをGNOME Keyringに保存します。`gh`ラッパー（`~/.local/share/dotsfile/wsl-bin/gh`）を通すと、ロック中のKeyringが1Passwordに保存した解除用パスワードで自動的に解除されます。
+
+準備する項目は次のとおりです。
+
+- `gnome-keyring`、`python3-dbus`、`dbus-user-session` を入れます。
+- Windows 版 `op.exe` を用意します。`setup.sh` が `~/.local/bin/op.exe` にリンクします。
+- `setup.sh` を実行したあと、シェルを再起動します。
+
+パスワードは 1Password の `op://Personal/WSL GNOME Keyring/password` から読み取ります。参照先は `GH_KEYRING_OP_REF`、アカウントは `GH_OP_ACCOUNT` で変えられます。既定のアカウントは `my.1password.com` です。
+
+- 既定の Keyring がある場合は、その現在のパスワードを 1Password に保存します。
+- Keyringがまだない場合は、1Passwordで専用のパスワードを生成して保存します。初回実行時に`login`が作成されます。
+- 1Password からパスワードを取得するのは、初回作成時と再ロック後の解除時だけです。
+- `GH_TOKEN` または `GITHUB_TOKEN` を明示的に設定した場合、解除処理もパスワードの取得もしません。
+- 解除に失敗した場合、`gh` は起動せずに終了します。
+
+この自動解除は `gh` 限定で、1Password をロックしても Keyring の解除状態は変わりません。`gh auth status` で保存先が keyring と表示されることを確認してください。
 
 新しい `1password-ssh-agent.service` は `setup.sh` で再設定します。socat と npiperelay を使う場合、ソケットは `~/.1password-ssh-agent.sock` です。
 
