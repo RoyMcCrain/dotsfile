@@ -43,7 +43,7 @@ main() {
 	if [[ -n ${GH_TOKEN:-} || -n ${GITHUB_TOKEN:-} ]] || is_public_subcommand "$@"; then
 		exec "$real_gh" "$@"
 	fi
-	/usr/bin/python3 -I "${self%/*}/gh-keyring.py" || exit $?
+	bash "${self%/*}/gh-keyring.sh" || exit $?
 	exec "$real_gh" "$@"
 }
 

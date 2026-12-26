@@ -13,6 +13,7 @@ setup() {
 	OP_LOG="$TEST_ROOT/op.log"
 	WRAPPER="$BATS_TEST_DIRNAME/../wsl/gh"
 	mkdir -p "$REAL_BIN" "$SELF_BIN" "$HOME_DIR/.local/bin" "$RUNTIME"
+	ln -s "$(command -v bun)" "$REAL_BIN/bun"
 	chmod 700 "$RUNTIME"
 	cat >"$REAL_BIN/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -30,7 +31,7 @@ if [[ ${OP_STUB_RC:-0} != 0 ]]; then
 	printf '%s\n' "${OP_STUB_STDERR-}" >&2
 	exit "$OP_STUB_RC"
 fi
-printf '%s' "${OP_STUB_PASSWORD-fixture-password}"
+printf '%s' "${OP_STUB_PASSWORD- fixture-password}"
 EOF
 	chmod +x "$REAL_BIN/gh" "$HOME_DIR/.local/bin/op.exe"
 	BASE_ENV=(
@@ -49,7 +50,6 @@ prepare_isolated_bus() {
 	local daemon
 	daemon=$(command -v gnome-keyring-daemon) || skip 'GNOME Keyring daemon is unavailable'
 	command -v dbus-run-session >/dev/null || skip 'dbus-run-session is unavailable'
-	/usr/bin/python3 -I -c 'import dbus' >/dev/null 2>&1 || skip 'python3 dbus module is unavailable'
 	mkdir -p "$DATA_HOME/dbus-1/services"
 	cat >"$DATA_HOME/dbus-1/services/org.freedesktop.secrets.service" <<SERVICE
 [D-BUS Service]
@@ -126,7 +126,7 @@ run_isolated_bus() {
 @test 'auth status -h selects a hostname, so a missing bus stops gh before invoking op' {
 	run env -i "${BASE_ENV[@]}" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/missing" "$WRAPPER" auth status -h github.com
 	[ "$status" -ne 0 ]
-	[[ $output == *'D-Bus'* || $output == *'python3-dbus'* ]]
+	[[ $output == *'D-Bus'* ]]
 	[ ! -e "$GH_LOG" ]
 	[ ! -e "$OP_LOG" ]
 }
@@ -146,7 +146,10 @@ set -e
 [ "$failure_rc" -ne 0 ]
 [ "$empty_rc" -ne 0 ]
 [ "$multiline_rc" -ne 0 ]
-[ "$(wc -l <"$OP_LOG")" -eq 3 ]
+if env GH_KEYRING_OP_REF=invalid "$WRAPPER" repo view; then exit 1; fi
+if env OP_STUB_PASSWORD='   ' "$WRAPPER" repo view; then exit 1; fi
+if env OP_STUB_PASSWORD=$'bad\rpassword' "$WRAPPER" repo view; then exit 1; fi
+[ "$(wc -l <"$OP_LOG")" -eq 5 ]
 [ ! -e "$GH_LOG" ]
 for output_file in "$TEST_ROOT"/out-*; do
 	output_text=$(<"$output_file")
@@ -164,35 +167,21 @@ SCRIPT
 
 @test 'isolated GNOME keyring unlocks the existing persistent default collection' {
 	prepare_isolated_bus
+	run_isolated_bus "\"\$WRAPPER\" repo view"
+	[ "$status" -eq 0 ]
+	mv "$DATA_HOME/keyrings/login.keyring" "$DATA_HOME/keyrings/Default_keyring.keyring"
+	printf %s Default_keyring >"$DATA_HOME/keyrings/default"
+
 	local script
 	script=$(cat <<'SCRIPT'
-/usr/bin/python3 -I -c '
-import dbus
-bus = dbus.SessionBus()
-obj = bus.get_object("org.freedesktop.secrets", "/org/freedesktop/secrets")
-service = dbus.Interface(obj, "org.freedesktop.Secret.Service")
-internal = dbus.Interface(obj, "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface")
-_, session = service.OpenSession("plain", "")
-secret = (session, dbus.ByteArray(b""), dbus.ByteArray(b"fixture-password"), "text/plain")
-path = internal.CreateWithMasterPassword({"org.freedesktop.Secret.Collection.Label": "Default_keyring"}, secret)
-service.SetAlias("default", path)
-service.Lock([path])
-'
+collection=/org/freedesktop/secrets/collection/Default_5fkeyring
+[ "$(busctl --user get-property org.freedesktop.secrets "$collection" org.freedesktop.Secret.Collection Locked)" = 'b true' ]
 "$WRAPPER" repo view
 "$WRAPPER" repo view
-[ "$(wc -l <"$OP_LOG")" -eq 1 ]
-/usr/bin/python3 -I -c '
-import dbus
-bus = dbus.SessionBus()
-obj = bus.get_object("org.freedesktop.secrets", "/org/freedesktop/secrets")
-service = dbus.Interface(obj, "org.freedesktop.Secret.Service")
-default = str(service.ReadAlias("default"))
-login = str(service.ReadAlias("login"))
-assert default == "/org/freedesktop/secrets/collection/Default_5fkeyring"
-assert login == "/"
-props = dbus.Interface(bus.get_object("org.freedesktop.secrets", default), "org.freedesktop.DBus.Properties")
-assert not props.Get("org.freedesktop.Secret.Collection", "Locked")
-'
+[ "$(busctl --user get-property org.freedesktop.secrets "$collection" org.freedesktop.Secret.Collection Locked)" = 'b false' ]
+[ "$(busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service ReadAlias s default)" = 'o "/org/freedesktop/secrets/collection/Default_5fkeyring"' ]
+[ "$(busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service ReadAlias s login)" = 'o "/"' ]
+[ "$(wc -l <"$OP_LOG")" -eq 2 ]
 SCRIPT
 	)
 	run_isolated_bus "$script"
@@ -200,6 +189,33 @@ SCRIPT
 		echo "status=$status output=$output"
 		false
 	}
+}
+
+@test 'a default collection that differs from login is not unlocked' {
+	prepare_isolated_bus
+	run_isolated_bus "\"\$WRAPPER\" repo view"
+	[ "$status" -eq 0 ]
+	cp "$DATA_HOME/keyrings/login.keyring" "$DATA_HOME/keyrings/other.keyring"
+	printf %s other >"$DATA_HOME/keyrings/default"
+
+	run_isolated_bus "\"\$WRAPPER\" repo view"
+	[ "$status" -ne 0 ]
+	[ "$(wc -l <"$OP_LOG")" -eq 1 ]
+}
+
+@test 'a different Secret Service owner stops gh before op reads a password' {
+	prepare_isolated_bus
+	local script
+	script=$(cat <<'SCRIPT'
+busctl() {
+	if [[ ${!#} == org.gnome.keyring ]]; then echo 's ":1.999"'; else command busctl "$@"; fi
+}
+export -f busctl
+! "$WRAPPER" repo view && [[ ! -e $OP_LOG && ! -e $GH_LOG ]]
+SCRIPT
+	)
+	run_isolated_bus "$script"
+	[ "$status" -eq 0 ]
 }
 
 @test 'isolated GNOME keyring refuses a session default collection' {
@@ -228,7 +244,7 @@ SCRIPT
 "$WRAPPER" repo view
 [ "$(wc -l <"$OP_LOG")" -eq 1 ]
 busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Lock ao 1 /org/freedesktop/secrets/collection/login
-if env OP_STUB_PASSWORD=wrong "$WRAPPER" repo view; then exit 1; fi
+if env OP_STUB_PASSWORD=' fixture-passworD' "$WRAPPER" repo view; then exit 1; fi
 [ "$(wc -l <"$OP_LOG")" -eq 2 ]
 gh_count=0
 while IFS= read -r line; do

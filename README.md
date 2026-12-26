@@ -165,7 +165,7 @@ WSLでは、`gh auth login`で取得したOAuthトークンをGNOME Keyringに�
 
 準備する項目は次のとおりです。
 
-- `gnome-keyring`、`python3-dbus`、`dbus-user-session` を入れます。
+- `gnome-keyring`、`dbus-user-session`、`busctl`、`flock`、Devbox の Bun を入れます。依存を入れるには `bun install --cwd scripts/wsl --frozen-lockfile --ignore-scripts` を実行します。Python は不要です。
 - Windows 版 `op.exe` を用意します。`setup.sh` が `~/.local/bin/op.exe` にリンクします。
 - `setup.sh` を実行したあと、シェルを再起動します。
 
