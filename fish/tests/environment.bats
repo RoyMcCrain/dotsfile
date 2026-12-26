@@ -326,3 +326,115 @@ EOF
 	[ "$status" -eq 0 ]
 	[[ "$output" == *marker:absent* ]]
 }
+
+# --- WSL gh wrapper PATH ---
+
+install_wsl_gh_wrapper() {
+	WSL_BIN="$HOME/.local/share/dotsfile/wsl-bin"
+	mkdir -p "$WSL_BIN"
+	ln -sf "$REPO_ROOT/scripts/wsl/gh" "$WSL_BIN/gh"
+}
+
+@test "fish puts the WSL gh wrapper directory first once across reloads without calling op" {
+	link_repo_config
+	write_devbox_fish_stub
+	install_wsl_gh_wrapper
+
+	run run_fish "
+		functions -e __pin_test_stubs
+		set -gx PATH '$WSL_BIN' '$WSL_BIN' '$STUB_BIN' \$PATH
+		source '$HOME/.config/fish/config.fish'
+		source '$HOME/.config/fish/config.fish'
+		set -l n (count (string match -- '$WSL_BIN' \$PATH))
+		test \$PATH[1] = '$WSL_BIN'; and contains -- '$STUB_BIN' \$PATH; and echo first:ok
+		echo count:\$n
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *first:ok* ]]
+	[[ "$output" == *count:1* ]]
+	[ ! -e "$OP_CALL_LOG" ]
+}
+
+@test "zprofile puts the WSL gh wrapper directory first once across reloads without calling op" {
+	write_devbox_zsh_stub
+	install_wsl_gh_wrapper
+
+	run run_zsh_profile "
+		source '$REPO_ROOT/zprofile'
+		PATH='$WSL_BIN':\$PATH
+		source '$REPO_ROOT/zprofile'
+		parts=( \${(s.:.)PATH} )
+		n=0
+		for p in \$parts; do [[ \"\$p\" == '$WSL_BIN' ]] && (( n++ )); done
+		[[ \"\$parts[1]\" == '$WSL_BIN' && \":\$PATH:\" == *:/usr/bin:* ]] && echo first:ok
+		echo count:\$n
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *first:ok* ]]
+	[[ "$output" == *count:1* ]]
+	[ ! -e "$OP_CALL_LOG" ]
+}
+
+@test "bash_profile puts the WSL gh wrapper directory first once across reloads" {
+	install_wsl_gh_wrapper
+
+	run env -i HOME="$HOME" PATH="/usr/bin:/bin" bash --noprofile --norc -c "
+		source '$REPO_ROOT/bash_profile'
+		PATH='$WSL_BIN':\$PATH
+		source '$REPO_ROOT/bash_profile'
+		IFS=: read -r -a parts <<<\"\$PATH\"
+		n=0
+		for p in \"\${parts[@]}\"; do [[ \"\$p\" == '$WSL_BIN' ]] && n=\$((n + 1)); done
+		[[ \"\${parts[0]}\" == '$WSL_BIN' && \":\$PATH:\" == *:/usr/bin:* ]] && echo first:ok
+		echo count:\$n
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *first:ok* ]]
+	[[ "$output" == *count:1* ]]
+	[ ! -e "$OP_CALL_LOG" ]
+}
+
+@test "fish ignores a user-owned executable and a foreign gh link" {
+	link_repo_config
+	write_devbox_fish_stub
+	WSL_BIN="$HOME/.local/share/dotsfile/wsl-bin"
+	mkdir -p "$WSL_BIN" "$TEST_ROOT/foreign"
+	printf '#!/bin/sh\n' >"$WSL_BIN/gh"
+	chmod +x "$WSL_BIN/gh"
+
+	run run_fish "
+		source '$HOME/.config/fish/config.fish'
+		contains -- '$WSL_BIN' \$PATH; and echo marker:bad; or echo marker:absent
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:absent* ]]
+
+	rm "$WSL_BIN/gh"
+	printf '#!/bin/sh\n' >"$TEST_ROOT/foreign/gh"
+	chmod +x "$TEST_ROOT/foreign/gh"
+	ln -s "$TEST_ROOT/foreign/gh" "$WSL_BIN/gh"
+	run run_fish "
+		source '$HOME/.config/fish/config.fish'
+		contains -- '$WSL_BIN' \$PATH; and echo marker:bad; or echo marker:absent
+	"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:absent* ]]
+}
+
+@test "shell PATH skips the WSL gh wrapper directory when it has no gh" {
+	link_repo_config
+	write_devbox_fish_stub
+	mkdir -p "$HOME/.local/share/dotsfile/wsl-bin"
+
+	run run_fish "
+		source '$HOME/.config/fish/config.fish'
+		contains -- '$HOME/.local/share/dotsfile/wsl-bin' \$PATH; and echo marker:bad; or echo marker:absent
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:absent* ]]
+}

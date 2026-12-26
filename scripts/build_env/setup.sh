@@ -155,11 +155,12 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 	done
 	link_managed "$BASE_DIR/scripts/wsl/op" "$HOME/.local/bin/op"
 	link_managed "$BASE_DIR/skills/wsl-browser/scripts/wsl-browser.mjs" "$HOME/.local/bin/wsl-browser"
-	# 廃止した gh ラッパーのリンクを外す（gh は gh auth login の認証を使う）
+	# gh は GNOME Keyring を解除してから実 gh を呼ぶ。他者の gh リンクとファイルは上書きしない
 	wsl_gh="$HOME/.local/share/dotsfile/wsl-bin/gh"
-	if [[ -L "$wsl_gh" && $(readlink "$wsl_gh") == "$BASE_DIR/scripts/wsl/gh" ]]; then
-		rm -- "$wsl_gh"
-		rmdir "${wsl_gh%/gh}" 2>/dev/null || true
+	if [[ -L "$wsl_gh" && $(readlink "$wsl_gh") != "$BASE_DIR/scripts/wsl/gh" ]] || [[ -e "$wsl_gh" && ! -L "$wsl_gh" ]]; then
+		say "skip (foreign gh is kept): $wsl_gh" >&2
+	else
+		link_managed "$BASE_DIR/scripts/wsl/gh" "$wsl_gh"
 	fi
 fi
 
