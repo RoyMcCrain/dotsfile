@@ -21,7 +21,6 @@
     "neovim@latest",
     "yq@latest",
     "path:./runtime-packages#nodejs",
-    "path:./runtime-packages#deno",
     "path:./runtime-packages#bun",
     "path:./runtime-packages#temurin-bin-21",
     "terraform@latest",

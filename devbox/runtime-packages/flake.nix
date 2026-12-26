@@ -13,27 +13,6 @@
           versions = builtins.fromJSON (builtins.readFile ./versions.json);
           fetchurl = pkgs.fetchurl;
           srcFor = name: fetchurl { inherit (versions.${name}.systems.${system}) url sha256; };
-          deno = pkgs.stdenvNoCC.mkDerivation {
-            pname = "deno";
-            version = versions.deno.version;
-            src = srcFor "deno";
-            nativeBuildInputs = [ pkgs.unzip ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
-            buildInputs = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
-            sourceRoot = ".";
-            dontStrip = true;
-            dontConfigure = true;
-            dontBuild = true;
-            installPhase = ''
-              runHook preInstall
-              install -Dm755 deno $out/bin/deno
-              runHook postInstall
-            '';
-            meta = {
-              description = "A modern JavaScript and TypeScript runtime";
-              mainProgram = "deno";
-              platforms = systems;
-            };
-          };
           bun = (pkgs.bun.overrideAttrs (old: {
             version = versions.bun.version;
             src = srcFor "bun";
@@ -66,7 +45,7 @@
             meta = { description = "Node.js JavaScript runtime"; mainProgram = "node"; platforms = systems; };
           };
         in {
-          inherit nodejs deno;
+          inherit nodejs;
           bun = bun;
           temurin-bin-21 = temurin;
         };

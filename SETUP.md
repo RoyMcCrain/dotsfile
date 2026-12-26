@@ -106,7 +106,7 @@ bun install --cwd pi/agent
 bash scripts/run_tests.sh
 ```
 
-Bun に Deno の `--allow-*` と同等の実行時サンドボックスはない。テストランナーは隔離された HOME/TMPDIR/XDG を使うが、ファイルシステムやネットワークのサンドボックスではない。nvim/dpp.vim は引き続き Deno を使用する。
+Bun に実行時サンドボックスはない。テストランナーは隔離された HOME/TMPDIR/XDG を使うが、ファイルシステムやネットワークのサンドボックスではない。
 
 ### Batsのミューテーションテスト
 
@@ -122,56 +122,43 @@ agy                                    # 初回のみ対話起動して Google O
 
 MCP は使わない（旧 Gemini の Context7 は廃止）。リサーチは `agy -p "..."` の Web 検索で代替する。
 
-## Neovim/dpp.vim セットアップ
+## Neovim/goda セットアップ
 
-Neovimの設定はdpp.vimとDenoを使用してTypeScriptで管理されている。
+Neovimのプラグインは、Go製の[goda-pm.vim](https://github.com/Shougo/goda-pm.vim)で管理する。必要なのはGo 1.26以上とNeovim 0.11以上で、どちらもdevboxで入る。
 
-### 1. 設定ファイルとカスタムdduソースの依存関係をキャッシュ
-```bash
-# dpp.config.ts の依存関係をキャッシュ
-cd ~/.config/nvim
-deno cache dpp.config.ts
+| 場所 | 内容 |
+|------|------|
+| `nvim/toml/` | プラグインの一覧 |
+| `nvim/goda-pm/` | プラグインマネージャーの設定 |
+| `nvim/goda-cmp/` | 補完の設定 |
+| `nvim/goda-fi/` | ファイル検索の設定と、Gitの変更ファイルを一覧する自作ソース |
 
-# カスタムdduソースの依存関係をキャッシュ（git_diff.tsなど）
-cd ~/.config/nvim/denops/@ddu-sources
-deno cache *.ts
+### 初回の手順
 
-# または ghq ディレクトリから実行する場合
-cd ~/ghq/github.com/RoyMcCrain/dotsfile
-deno cache nvim/dpp.config.ts
-```
+1. `nvim`を起動する。goda本体がクローンされ、プラグインの状態が作成される。
+2. 「状態を作成しました」と表示されたら、Neovimを再起動する。
+3. `:PmInstall`を実行し、完了したらもう一度再起動する。
 
-### 2. Neovimの起動
-```bash
-nvim
-```
-初回起動時にプラグインのインストールが自動的に行われる。プラグインのインストール後、Neovim内で`:call dpp#make_state()`を実行して設定を反映させる。
+補完とファイル検索の実行ファイルは、最初に使うときに`~/.cache/nvim/`へビルドされる。
+
+### 日常の操作
+
+| コマンド | 動作 |
+|----------|------|
+| `:PmInstall` | 未導入のプラグインを入れる |
+| `:PmUpdate` | プラグインを更新する |
+| `:PmRefresh` | TOMLや設定を変えたあと、状態を作り直す |
+| `:PmClean` | 使っていないプラグインを、確認のうえ削除する |
 
 ## トラブルシューティング
 
-### denops/dppでエラーが出る場合
+### godaでエラーが出る場合
+
+`:echo goda#log()`でエラーの内容を確認する。直らないときは次のコマンドでプラグインと実行ファイルを消し、「初回の手順」をやり直す。
 
 ```bash
-# キャッシュをクリア
-rm -fr ~/.cache/deno
-rm -fr ~/.cache/dpp
-
-# プラグインを再インストール（Neovim内で実行）
-:call dpp#install()
-
-# 設定ファイルの依存関係を再キャッシュ
-cd ~/.config/nvim
-deno cache dpp.config.ts
-
-# カスタムdduソースの依存関係を再キャッシュ
-cd ~/.config/nvim/denops/@ddu-sources
-deno cache *.ts
-
-# Neovim内でdppの状態を再構築
-:call dpp#make_state()
+rm -fr ~/.cache/goda-pm ~/.cache/nvim/goda-{pm,cmp,fi}
 ```
-
-Denoのキャッシュが原因で上手くインストールできないときがあるため、キャッシュクリア後に再キャッシュすることで解決する。
 
 ## WSL2固有の設定
 

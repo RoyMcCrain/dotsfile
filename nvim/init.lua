@@ -233,8 +233,8 @@ vim.api.nvim_create_user_command('Prettier', func.pritter, {})
 vim.api.nvim_create_user_command('SortTw', func.sort_tailwind_class, {})
 -- vscodeで開く
 vim.api.nvim_create_user_command('Code', func.open_in_code, {})
--- DenoでJSONをフォーマット
-vim.api.nvim_create_user_command('Format', func.format_json_with_deno, { range = true })
+-- PrettierでJSONをフォーマット
+vim.api.nvim_create_user_command('Format', func.format_json, { range = true })
 -- ファイルパスをコピー
 vim.api.nvim_create_user_command('Path', function(opts)
   func.copy_file_path(opts.args)
@@ -250,10 +250,10 @@ vim.api.nvim_create_user_command('Pt', function()
   func.term_put_relpath_normal()
 end, {})
 
--- dpp.vim
+-- goda-pm（プラグインマネージャー）
 -- filetype plugin indent onはneovimはデフォルトで有効
 -- syntax onはtree-sitterを使うので不要
-require('dpp-vim').setup()
+require('plugin-manager').setup()
 -- Golang
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "go",

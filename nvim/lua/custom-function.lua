@@ -247,30 +247,22 @@ M.copy_file_path = function(mode)
   vim.notify(string.format("Copied to clipboard: %s", path))
 end
 
--- DenoでJSONをフォーマットする関数
--- バッファ全体またはビジュアル選択範囲のJSONをフォーマットします
+-- PrettierでJSONをフォーマットする関数
+-- 範囲を指定したときはその行だけ、指定がなければバッファ全体をフォーマットします
+-- @param opts table - nvim_create_user_command のコールバック引数
 -- @return nil
-M.format_json_with_deno = function()
-  -- ビジュアルモードでの選択範囲を取得
-  local start_line, end_line
-  local mode = vim.api.nvim_get_mode().mode
-
-  if mode == 'v' or mode == 'V' then
-    -- ビジュアルモードの場合、選択範囲を取得
-    start_line = vim.fn.line("'<")
-    end_line = vim.fn.line("'>")
-  else
-    -- 通常モードの場合、バッファ全体を対象とする
-    start_line = 1
-    end_line = vim.fn.line('$')
+M.format_json = function(opts)
+  local start_line, end_line = 1, vim.fn.line('$')
+  if opts.range > 0 then
+    start_line, end_line = opts.line1, opts.line2
   end
 
   -- 対象範囲のテキストを取得
   local lines = vim.api.nvim_buf_get_lines(0, start_line - 1, end_line, false)
   local content = table.concat(lines, '\n')
 
-  -- Denoでフォーマット
-  local cmd = { 'deno', 'fmt', '--no-config', '--ext', 'json', '-' }
+  -- jq は重複キーを消し、コメントを読めないため使わない
+  local cmd = { 'npx', '--yes', 'prettier', '--no-config', '--parser', 'json' }
   local result = vim.system(cmd, {
     stdin = content,
     text = true,

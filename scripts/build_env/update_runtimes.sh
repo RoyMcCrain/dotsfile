@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-	printf 'Usage: update_runtimes.sh [--check] [--no-build] [--install] [--now deno|bun]... | --pinned --install\n' >&2
+	printf 'Usage: update_runtimes.sh [--check] [--no-build] [--install] [--now bun]... | --pinned --install\n' >&2
 }
 
 die() {
@@ -33,7 +33,7 @@ while (($#)); do
 		(($# >= 2)) || {
 			usage; exit 1
 		}
-		case "$2" in deno | bun) overrides+=("$2") ;; *)
+		case "$2" in bun) overrides+=("$2") ;; *)
 			usage; exit 1
 			;;
 		esac
@@ -76,7 +76,7 @@ if $pinned; then
 	exit 0
 fi
 SYSTEMS=(aarch64-darwin x86_64-linux aarch64-linux)
-TOOLS=(nodejs deno bun temurin-bin-21)
+TOOLS=(nodejs bun temurin-bin-21)
 NOW=${UPDATE_RUNTIMES_NOW:-$(date -u +%s)}
 [[ $NOW =~ ^[0-9]+$ ]] || die 'UPDATE_RUNTIMES_NOW must be epoch seconds'
 TMP=$(mktemp "$RUNTIME_DIR/.versions.XXXXXX")
@@ -156,23 +156,6 @@ pick_github_release() {
 	unset eligible
 }
 
-resolve_deno() {
-	local version data asset sys url sha
-	version=$SELECTED_VERSION
-	data='{"systems":{}}'
-	local assets=(deno-aarch64-apple-darwin.zip deno-x86_64-unknown-linux-gnu.zip deno-aarch64-unknown-linux-gnu.zip)
-	local i
-	for i in 0 1 2; do
-		sys=${SYSTEMS[$i]}
-		asset=${assets[$i]}
-		url="https://github.com/denoland/deno/releases/download/v$version/$asset"
-		sha=$(fetch "$url.sha256sum" | awk '{print $1}') || fail_tool deno "unable to fetch checksum for $sys"
-		data=$(jq -c --arg s "$sys" --arg u "$url" --arg h "$sha" '.systems[$s]={url:$u,sha256:$h}' <<<"$data")
-	done
-	valid_result deno "$version" https://github.com/denoland/deno/releases/download/ "$data"
-	jq -cn --arg version "$version" --argjson systems "$(jq -c .systems <<<"$data")" '{version:$version,systems:$systems}'
-}
-
 resolve_bun() {
 	local version sums data asset sys url sha
 	version=$SELECTED_VERSION
@@ -224,10 +207,6 @@ for tool in "${TOOLS[@]}"; do
 	HOLDING_VERSION=''
 	case "$tool" in
 	nodejs) latest=$(resolve_nodejs) ;;
-	deno)
-		pick_github_release deno denoland/deno v "$current" "$age"
-		if [[ $SELECTED_VERSION == "$current" ]]; then latest=$(jq -cn --arg version "$current" '{version:$version,systems:{}}'); else latest=$(resolve_deno); fi
-		;;
 	bun)
 		pick_github_release bun oven-sh/bun bun-v "$current" "$age"
 		if [[ $SELECTED_VERSION == "$current" ]]; then latest=$(jq -cn --arg version "$current" '{version:$version,systems:{}}'); else latest=$(resolve_bun); fi
@@ -265,7 +244,6 @@ if ((${#changed[@]})); then
 			path=$("$NIX_BIN" build "path:$RUNTIME_DIR#$tool" --no-link --print-out-paths) || fail_tool "$tool" 'build failed'
 			case "$tool" in
 			nodejs) exe=bin/node ;;
-			deno) exe=bin/deno ;;
 			bun) exe=bin/bun ;;
 			temurin-bin-21) exe=bin/java ;;
 			esac
