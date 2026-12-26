@@ -108,6 +108,10 @@ bash scripts/run_tests.sh
 
 Bun に Deno の `--allow-*` と同等の実行時サンドボックスはない。テストランナーは隔離された HOME/TMPDIR/XDG を使うが、ファイルシステムやネットワークのサンドボックスではない。nvim/dpp.vim は引き続き Deno を使用する。
 
+### Batsのミューテーションテスト
+
+`devbox global run setup-mutsh`で[mutsh](https://github.com/t4k44/mutsh)を`~/.cargo/bin`にインストールする。Rustのstableツールチェーンがなければ、自動でインストールされる。
+
 ## Antigravity CLI (agy)
 
 旧 Gemini CLI の後継。devbox/nixpkgsには無く Homebrew cask で配布されるため別途インストールする：

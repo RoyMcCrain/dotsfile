@@ -20,6 +20,7 @@ __pycache__/
 # explainer / vlmkit validation output
 /.vlmkit/
 /test-results/
+/tests/mutate-results.json
 
 # Claude Code local scratch (research notes, etc.)
 .claude/docs/
