@@ -69,7 +69,6 @@ rm -fr ~/.cache/deno ~/.cache/dpp  # Clear cache on plugin errors
 ### Neovim
 - **dpp.vim** plugin manager with Deno runtime
 - Lazy-loaded plugins via TOML definitions
-- LSP support: TypeScript (vtsls), Go (gopls), Lua, Tailwind, GraphQL, YAML
 
 ### Tool Management
 - **devbox** manages all development tools globally

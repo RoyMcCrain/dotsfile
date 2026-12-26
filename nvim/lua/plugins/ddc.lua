@@ -12,17 +12,9 @@ M.setup = function()
     }
   })
 
-  vim.fn['ddc#custom#patch_global']('sources', { 'lsp', 'buffer' })
+  vim.fn['ddc#custom#patch_global']('sources', { 'buffer' })
 
   vim.fn['ddc#custom#patch_global']('sourceOptions', {
-    lsp = {
-      dup = 'keep',
-      mark = 'LSP',
-      sorters = { 'sorter_lsp_kind' },
-      minAutoCompleteLength = 1,
-      forceCompletionPattern = '\\.\\w*|:\\w*|->\\w*|<\\w*',
-      maxItems = 10,
-    },
     buffer = { mark = 'B' },
     cmdline = { mark = 'CMD' },
     ['cmdline-history'] = { mark = 'H' },
@@ -35,11 +27,6 @@ M.setup = function()
   })
 
   vim.fn['ddc#custom#patch_global']('sourceParams', {
-    lsp = {
-      enableResolveItem = true,
-      enableAdditionalTextEdit = true,
-      snippetEngine = '',
-    },
     buffer = {
       requireSameFiletype = false,
       limitBytes = 5000000,
@@ -50,18 +37,6 @@ M.setup = function()
 
   vim.fn['ddc#custom#patch_global']('filterParams', {
     matcher_fuzzy = { camelcase = true },
-    ['sorter_lsp_kind'] = {
-      priority = {
-        'Field',     -- オブジェクトプロパティ
-        'Method',    -- メソッド
-        'Variable',  -- 変数
-        'Function',  -- 関数
-        'Constant',  -- 定数
-        'Keyword',   -- キーワード
-        'Interface', -- インターフェース
-        'Class',     -- クラス
-      },
-    }
   })
 
   vim.fn['ddc#enable']()

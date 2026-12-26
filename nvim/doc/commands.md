@@ -3,9 +3,6 @@
 | コマンド | 説明 |
 |---------|------|
 | :Doc | ドキュメントを新しいタブで開く |
-| :LspDebugClients | LSPクライアントのデバッグ情報を表示 |
-| :LspRestart | LSPサーバーを再起動 |
-| :LspInfo | LSP情報を表示 |
 | :Format | コードフォーマット実行 |
 | :ClaudeCode | Claude Codeセッション開始 |
 | :Messages | Vimメッセージ履歴表示 |
