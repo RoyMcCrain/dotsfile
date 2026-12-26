@@ -1,6 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import catalog from "../model-roles.json" with { type: "json" };
 import type { ProviderName, UsageRow } from "./provider-usage.ts";
+import { isExpiringSoon } from "./expiring-quota.ts";
 
 type ModelRef = { provider: string; id: string };
 
@@ -53,18 +54,32 @@ export const startupEligible = (
   );
 };
 
-const weeklyRemaining = (row: UsageRow | undefined) =>
+const weeklyWindow = (row: UsageRow | undefined) =>
   row?.status === "ok"
-    ? row.windows.find((window) => window.label === "7d")?.remainingPercent
+    ? row.windows.find((window) => window.label === "7d")
     : undefined;
 
-// Claude wins only if strictly higher. Unknown Claude wins only over a zero
-// Codex; ties, both unknown, and both zero keep the bootstrap.
+// An exhausted window blocks requests even when weekly quota remains.
+const isExpiring = (row: UsageRow | undefined, now: number) =>
+  row?.status === "ok" &&
+  row.windows.every((window) => window.remainingPercent > 0) &&
+  isExpiringSoon(weeklyWindow(row), now);
+
+// A unique expiring weekly quota wins; otherwise Claude wins only if strictly
+// higher. Unknown Claude wins only over zero Codex; ties keep the bootstrap.
 export const chooseStartupModel = (
   rows: ReadonlyMap<ProviderName, UsageRow>,
+  now = Date.now(),
 ): ModelRef | undefined => {
-  const claude = weeklyRemaining(rows.get("Claude"));
-  const codex = weeklyRemaining(rows.get("Codex"));
+  const claudeRow = rows.get("Claude");
+  const codexRow = rows.get("Codex");
+  const claudeExpiring = isExpiring(claudeRow, now);
+  const codexExpiring = isExpiring(codexRow, now);
+  if (claudeExpiring !== codexExpiring) {
+    return claudeExpiring ? CLAUDE_ROLE : undefined;
+  }
+  const claude = weeklyWindow(claudeRow)?.remainingPercent;
+  const codex = weeklyWindow(codexRow)?.remainingPercent;
   const preferClaude = claude === undefined
     ? codex === 0
     : claude > (codex ?? 0);

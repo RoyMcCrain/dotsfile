@@ -25,6 +25,97 @@ describe("implementation usage selection", () => {
     expect(decideRole({ claude, openai }).role).toBe("impl.luna");
   });
 
+  test("prefers a uniquely expiring weekly quota after JSON parsing", () => {
+    const now = 1_700_000_000_000;
+    const soon = new Date(now + 172_800_000).toISOString();
+    const claude = parseClaudeUsage({
+      five_hour: { utilization: 10 },
+      seven_day: { utilization: 40, resets_at: soon },
+    }, now);
+    const openai = parseCodexUsage({
+      primary: {
+        usedPercent: 20,
+        windowDurationMins: 300,
+        resetsAt: now / 1000 + 3600,
+      },
+      secondary: {
+        usedPercent: 10,
+        windowDurationMins: 10080,
+        resetsAt: now / 1000 + 259200,
+      },
+    }, now);
+    const usage = parseUsage(JSON.parse(JSON.stringify({ claude, openai })));
+    expect(usage?.claude).toEqual({ remainingPercent: 60, expiringSoon: true });
+    expect(usage?.openai).toEqual({ remainingPercent: 80 });
+    expect(decideRole(usage!).role).toBe("impl.haiku");
+
+    const codex = parseCodexUsage({
+      primary: { usedPercent: 20, windowDurationMins: 300 },
+      secondary: {
+        usedPercent: 10,
+        windowDurationMins: 10080,
+        resetsAt: now / 1000 + 172800,
+      },
+    }, now);
+    const other = parseClaudeUsage({
+      five_hour: { utilization: 5 },
+      seven_day: {
+        utilization: 10,
+        resets_at: new Date(now + 259200000).toISOString(),
+      },
+    }, now);
+    const selected = parseUsage(
+      JSON.parse(JSON.stringify({ claude: other, openai: codex })),
+    );
+    expect(selected?.openai).toEqual({
+      remainingPercent: 80,
+      expiringSoon: true,
+    });
+    expect(decideRole(selected!).role).toBe("impl.luna");
+  });
+
+  test("keeps only valid weekly expiry and ignores exhausted or competing expiry", () => {
+    const now = 1_700_000_000_000;
+    const claude = (utilization: number, reset: string) =>
+      parseClaudeUsage({
+        five_hour: { utilization: 0 },
+        seven_day: { utilization, resets_at: reset },
+      }, now);
+    expect(claude(70, new Date(now + 172800000).toISOString()).expiringSoon)
+      .toBe(true);
+    expect(claude(71, new Date(now + 172800000).toISOString()).expiringSoon)
+      .toBeUndefined();
+    expect(claude(70, new Date(now + 172801000).toISOString()).expiringSoon)
+      .toBeUndefined();
+    expect(claude(70, new Date(now - 1).toISOString()).expiringSoon)
+      .toBeUndefined();
+    expect(
+      parseClaudeUsage({
+        five_hour: {
+          utilization: 10,
+          resets_at: new Date(now + 1000).toISOString(),
+        },
+      }, now).expiringSoon,
+    ).toBeUndefined();
+    const both = {
+      claude: { remainingPercent: 60, expiringSoon: true as const },
+      openai: { remainingPercent: 80, expiringSoon: true as const },
+    };
+    expect(decideRole(both).role).toBe("impl.luna");
+    expect(decideRole({ claude: both.openai, openai: both.claude }).role)
+      .toBe("impl.haiku");
+    const exhausted = {
+      claude: { remainingPercent: 0, expiringSoon: true as const },
+      openai: { remainingPercent: 20 },
+    };
+    expect(decideRole(exhausted).role).toBe("impl.luna");
+    const codexExhausted = {
+      claude: { remainingPercent: 20 },
+      openai: { remainingPercent: 0, expiringSoon: true as const },
+    };
+    expect(decideRole(codexExhausted).role).toBe("impl.haiku");
+  });
+
   test("prefers known capacity over unknown and avoids a known exhausted side", () => {
     expect(
       decideRole({

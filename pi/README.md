@@ -88,10 +88,15 @@ A fresh interactive start uses the `settings.json` bootstrap (the
 `interactive.codex` role). After the startup refresh, `codex-usage.ts` compares
 only the remaining **weekly (7d)** percentages. It switches to
 `interactive.claude` (latest Claude Opus) if Claude has more left. A missing
-weekly window counts as unknown; the 5h window is never used. A positive
+weekly window counts as unknown; the 5h window is not compared. A positive
 balance beats unknown, and unknown beats zero. Ties and two unknowns keep
 Astra. Codex CLI quota is a proxy for OpenAI Pi models. No snapshots are
 persisted, and no extra calls are made.
+
+One rule comes before that comparison: if exactly one provider has at least 30%
+of its weekly quota left and that window resets within 48 hours, it is chosen
+so the quota is not lost. A provider with any exhausted window, including 5h,
+does not qualify. If both qualify, the normal comparison applies.
 
 Automatic selection respects explicit `--model`, `--models`, `--provider`,
 `--api-key`, scoped models, and other saved defaults. It never runs in non-TUI
@@ -327,7 +332,7 @@ pi auth check --provider openai-codex --json
 bash "$HOME/.agents/skills/impl/scripts/run_impl.sh" --prompt /tmp/impl-prompt.md --cwd "$PWD"
 ```
 
-- Runner `impl.default` compares each provider's smallest valid remaining window: Claude OAuth five-hour / seven-day and Codex CLI primary / secondary (Codex is a reference, not Luna's per-app quota). If one side is unknown it chooses a known positive side and avoids a known zero; both known zero stops before dispatch. Ties and both-unknown alternate Haiku/Luna per runs root using SQLite; priority choices do not advance fallback state. Direct resolver `impl.default` remains the legacy Luna model. Explicit `impl.haiku` and `impl.luna` roles pin one model and bypass usage queries. Quota snapshots and credentials are not persisted; the Claude provider remains explicitly allowlisted and usage-credit opt-in stays disabled.
+- Runner `impl.default` compares each provider's smallest valid remaining window: Claude OAuth five-hour / seven-day and Codex CLI primary / secondary (Codex is a reference, not Luna's per-app quota). Before that comparison, it prefers the only side whose weekly window has at least 30% left and resets within 48 hours, unless another window is exhausted. If one side is unknown it chooses a known positive side and avoids a known zero; both known zero stops before dispatch. Ties and both-unknown alternate Haiku/Luna per runs root using SQLite; priority choices do not advance fallback state. Direct resolver `impl.default` remains the legacy Luna model. Explicit `impl.haiku` and `impl.luna` roles pin one model and bypass usage queries. Quota snapshots and credentials are not persisted; the Claude provider remains explicitly allowlisted and usage-credit opt-in stays disabled.
 - Change candidate models through `impl.haiku.pi` / `impl.luna.pi` in `model-roles.json` (not skills/runners). `impl.default.pi` is only for direct resolver compatibility. Install/update the pinned provider package with `pi update --extensions` if the selected provider reports it missing.
 - Run metrics persist under `~/.local/share/impl/runs` (or `IMPL_RUNS_DIR` / `run_impl.sh --runs-dir`); offline report:
 
