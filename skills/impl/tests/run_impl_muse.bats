@@ -144,9 +144,12 @@ assert_muse_dispatch() {
 	for role in impl.default impl.haiku impl.luna; do
 		run "$RUNNER" --role "$role" --share-with-meta --cwd "$TEST_ROOT/work" --prompt "$TEST_ROOT/work/task.md"
 		[ "$status" -ne 0 ]
+		[[ "$output" == *'require --role impl.muse'* ]]
 		run "$RUNNER" --role "$role" --cwd "$TEST_ROOT/work" --prompt "$TEST_ROOT/work/task.md" --files "$TEST_ROOT/work/files.txt"
 		[ "$status" -ne 0 ]
+		[[ "$output" == *'require --role impl.muse'* ]]
 	done
+	[ ! -e "$USAGE_CALL_MARKER" ]
 	[ ! -e "$OSS_CALLS" ]
 }
 

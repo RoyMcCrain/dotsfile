@@ -23,7 +23,7 @@ for arg in "$@"; do [[ $arg == https://* ]] && url=$arg; done
 case "$url" in
 	https://nodejs.org/dist/index.json) printf '[{"version":"v27.9.0"},{"version":"v26.2.0"}]\n' ;;
 	https://nodejs.org/dist/v26.2.0/SHASUMS256.txt) i=1; for f in node-v26.2.0-darwin-arm64.tar.gz node-v26.2.0-linux-x64.tar.xz node-v26.2.0-linux-arm64.tar.xz; do printf '%064d  %s\n' "$i" "$f"; ((i+=1)); done ;;
-	https://api.github.com/repos/denoland/deno/releases?per_page=30) printf '%s\n' "$FAKE_DENO_RELEASES" ;;
+	https://api.github.com/repos/denoland/deno/releases?per_page=30) printf '%s\n' "$FAKE_DENO_RELEASES"; [[ ${FAKE_MODE:-} != fetch-error ]] ;;
 	https://github.com/denoland/deno/releases/download/v2.2.0/*) case "$url" in *aarch64-apple-darwin*) n=11 ;; *x86_64-unknown-linux-gnu*) n=12 ;; *) n=13 ;; esac; printf '%064d asset\n' "$n" ;;
 	https://api.github.com/repos/oven-sh/bun/releases?per_page=30) printf '%s\n' "$FAKE_BUN_RELEASES" ;;
 	https://github.com/oven-sh/bun/releases/download/bun-v*/SHASUMS256.txt) i=21; for f in bun-darwin-aarch64.zip bun-linux-x64-baseline.zip bun-linux-aarch64.zip; do [[ ${FAKE_MODE:-} == missing-bun && $f == bun-linux-aarch64.zip ]] || printf '%064d  %s\n' "$i" "$f"; ((i+=1)); done ;;
@@ -59,7 +59,7 @@ EOF
 	export RUNTIME_DIR AX_BIN="$BIN/ax" NIX_BIN="$BIN/nix" DEVBOX_BIN="$BIN/devbox" DEVBOX_GLOBAL_DIR="$FIXTURE/global" FIXTURE FAKE_MODE SMOKE_VERSION
 	export UPDATE_RUNTIMES_NOW=1800000000
 	export FAKE_DENO_RELEASES='[{"tag_name":"v2.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
+	export FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
 	SCRIPT="$ROOT/scripts/build_env/update_runtimes.sh"
 }
 
@@ -71,13 +71,13 @@ EOF
 	jq -e '.nodejs.major == 26 and .nodejs.version == "26.2.0" and .deno.version == "2.2.0" and .bun.version == "1.2.0" and .["temurin-bin-21"].version == "21.2.0+2"' "$RUNTIME_DIR/versions.json"
 	[ "$(jq '.nodejs.systems|length' "$RUNTIME_DIR/versions.json")" -eq 3 ]
 	jq -e '
-	  .nodejs.systems | to_entries | all(.[]; .value.url | contains("/v26.2.0/"))
-	' "$RUNTIME_DIR/versions.json"
-	jq -e '
-	  .deno.systems["aarch64-darwin"].url | endswith("deno-aarch64-apple-darwin.zip")
-	' "$RUNTIME_DIR/versions.json"
-	jq -e '
-	  (.deno.systems["aarch64-darwin"].url | contains("/v2.2.0/")) and
+	  (.nodejs.systems["aarch64-darwin"].url | endswith("/v26.2.0/node-v26.2.0-darwin-arm64.tar.gz")) and
+	  (.nodejs.systems["x86_64-linux"].url | endswith("/v26.2.0/node-v26.2.0-linux-x64.tar.xz")) and
+	  (.nodejs.systems["aarch64-linux"].url | endswith("/v26.2.0/node-v26.2.0-linux-arm64.tar.xz")) and
+	  (.nodejs.systems["aarch64-darwin"].sha256 == ("0" * 63 + "1")) and
+	  (.nodejs.systems["x86_64-linux"].sha256 == ("0" * 63 + "2")) and
+	  (.nodejs.systems["aarch64-linux"].sha256 == ("0" * 63 + "3")) and
+	  (.deno.systems["aarch64-darwin"].url | endswith("/v2.2.0/deno-aarch64-apple-darwin.zip")) and
 	  (.deno.systems["x86_64-linux"].url | contains("/v2.2.0/")) and
 	  (.deno.systems["aarch64-linux"].url | contains("/v2.2.0/")) and
 	  (.bun.systems["aarch64-darwin"].url | contains("bun-v1.2.0/")) and
@@ -177,36 +177,19 @@ EOF
 }
 
 @test 'bun honors minimum age and chooses the highest eligible release' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
 	run "$SCRIPT" --no-build
 	[ "$status" -eq 0 ]
 	[ "$(jq -r '.bun.version' "$RUNTIME_DIR/versions.json")" = 1.2.0 ]
 	[[ "$output" == *'holding back 1.3.0'* ]]
 }
 
-@test 'bun at newest release does not report holding back' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
-	jq '.bun.version="1.3.0"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
-	mv "$FIXTURE/current" "$RUNTIME_DIR/versions.json"
-	run "$SCRIPT" --no-build
-	[ "$status" -eq 0 ]
-	[[ "$output" == *'bun: 1.3.0 (up to date)'* ]]
-	[[ "$output" != *'holding back'* ]]
-}
-
 @test '--now bun selects a release inside minimum age' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
 	run "$SCRIPT" --no-build --now bun
 	[ "$status" -eq 0 ]
 	[ "$(jq -r '.bun.version' "$RUNTIME_DIR/versions.json")" = 1.3.0 ]
 }
 
 @test 'held release alone does not make check report an update' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
 	jq '.nodejs.version="26.2.0" | .deno.version="2.2.0" | .bun.version="1.2.0" | .["temurin-bin-21"].version="21.2.0+2"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
 	mv "$FIXTURE/current" "$RUNTIME_DIR/versions.json"
 	run "$SCRIPT" --check
@@ -214,24 +197,44 @@ EOF
 	[[ "$output" == *'holding back 1.3.0'* ]]
 }
 
-@test 'older eligible release never downgrades current version' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.3.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
+@test 'bun at the newest release is neither downgraded nor reported as held back' {
 	jq '.bun.version="1.3.0"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
 	mv "$FIXTURE/current" "$RUNTIME_DIR/versions.json"
 	jq -c '.bun' "$RUNTIME_DIR/versions.json" >"$FIXTURE/bun-before"
 	run "$SCRIPT" --no-build
 	[ "$status" -eq 0 ]
+	[[ "$output" == *'bun: 1.3.0 (up to date)'* ]]
+	[[ "$output" != *'holding back'* ]]
 	jq -c '.bun' "$RUNTIME_DIR/versions.json" >"$FIXTURE/bun-after"
 	cmp "$FIXTURE/bun-before" "$FIXTURE/bun-after"
 }
 
 @test 'release ordering ignores prerelease and draft entries' {
-	FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.4.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":true},{"tag_name":"bun-v1.5.0","published_at":"2026-12-16T08:00:00Z","prerelease":true,"draft":false},{"tag_name":"bun-v1.3.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
-	export FAKE_BUN_RELEASES
+	export FAKE_BUN_RELEASES='[{"tag_name":"bun-v1.2.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.6.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":true},{"tag_name":"bun-v1.5.0","published_at":"2026-12-16T08:00:00Z","prerelease":true,"draft":false},{"tag_name":"bun-v1.4.0","published_at":"2027-01-14T08:00:00Z","prerelease":false,"draft":false},{"tag_name":"bun-v1.3.0","published_at":"2026-12-16T08:00:00Z","prerelease":false,"draft":false}]'
 	run "$SCRIPT" --no-build
 	[ "$status" -eq 0 ]
 	[ "$(jq -r '.bun.version' "$RUNTIME_DIR/versions.json")" = 1.3.0 ]
+	[[ "$output" == *'holding back 1.4.0'* ]]
+}
+
+@test 'unsupported min_age_days fails without changing versions.json' {
+	jq '.nodejs.min_age_days=3' "$RUNTIME_DIR/versions.json" >"$FIXTURE/invalid"
+	mv "$FIXTURE/invalid" "$RUNTIME_DIR/versions.json"
+	cp "$RUNTIME_DIR/versions.json" "$FIXTURE/before"
+	run "$SCRIPT" --no-build
+	[ "$status" -ne 0 ]
+	[[ "$output" == *'min_age_days is not supported for nodejs'* ]]
+	cmp "$FIXTURE/before" "$RUNTIME_DIR/versions.json"
+}
+
+@test 'failed release fetch leaves versions.json unchanged' {
+	cp "$RUNTIME_DIR/versions.json" "$FIXTURE/before"
+	FAKE_MODE=fetch-error
+	export FAKE_MODE
+	run "$SCRIPT" --no-build
+	[ "$status" -ne 0 ]
+	[[ "$output" == *'unable to fetch releases'* ]]
+	cmp "$FIXTURE/before" "$RUNTIME_DIR/versions.json"
 }
 
 @test '--now rejects unsupported tool without writing versions.json' {
@@ -297,7 +300,8 @@ EOF
 
 @test '--pinned rejects missing install, check, and now' {
 	for args in '--pinned' '--pinned --install --check' '--pinned --install --now bun'; do
-		run "$SCRIPT" $args
+		read -ra args_array <<<"$args"
+		run "$SCRIPT" "${args_array[@]}"
 		[ "$status" -eq 1 ]
 		[[ "$output" == *'Usage:'* ]]
 	done

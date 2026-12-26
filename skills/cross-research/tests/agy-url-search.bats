@@ -79,15 +79,16 @@ run_search() {
 
 @test "drops unresolved redirects and counts them, failing without usable candidates" {
 	export FAKE_AGY_RESPONSE='https://vertexaisearch.cloud.google.com/grounding-api-redirect/redirect-one'
-	export FAKE_AX_FAIL_URL='https://vertexaisearch.cloud.google.com/grounding-api-redirect/redirect-one'
+	export FAKE_AX_FAIL_URL="$FAKE_AGY_RESPONSE"
 	run_search
 	[ "$status" -ne 0 ]
 	[ ! -e "$OUTPUT_PATH" ]
 
-	export FAKE_AGY_RESPONSE='https://example.com/kept https://vertexaisearch.cloud.google.com/grounding-api-redirect/redirect-one'
+	export FAKE_AX_EFFECTIVE='https://vertexaisearch.cloud.google.com/grounding-api-redirect/still-pending'
+	export FAKE_AGY_RESPONSE="https://example.com/kept $FAKE_AX_FAIL_URL https://vertexaisearch.cloud.google.com/grounding-api-redirect/loop"
 	run_search
 	[ "$status" -eq 0 ]
-	jq -e '.unresolved == 1 and .candidates == ["https://example.com/kept"]' "$OUTPUT_PATH" >/dev/null
+	jq -e '.unresolved == 2 and .candidates == ["https://example.com/kept"]' "$OUTPUT_PATH" >/dev/null
 }
 
 @test "SEARCH_UNAVAILABLE fails without writing output" {

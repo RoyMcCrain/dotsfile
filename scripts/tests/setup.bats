@@ -88,9 +88,12 @@ expected_agents() {
 }
 
 @test 'fresh setup delivers Codex native overrides to Pi and Codex and preserves user-owned Codex dirs' {
-	mkdir -p "$HOME_FIXTURE/.codex/skills/codex-review" "$HOME_FIXTURE/.codex/skills/sample"
+	mkdir -p "$HOME_FIXTURE/.codex/skills/codex-review" "$HOME_FIXTURE/.codex/skills/sample" "$HOME_FIXTURE/.agents/skills"
 	printf 'user data\n' >"$HOME_FIXTURE/.codex/skills/codex-review/data"
 	printf 'ordinary user data\n' >"$HOME_FIXTURE/.codex/skills/sample/data"
+	ln -s "$TEST_ROOT/old-sample" "$HOME_FIXTURE/.agents/skills/sample"
+	printf 'user fugu config\n' >"$HOME_FIXTURE/.codex/fugu.config.toml"
+	mkdir -p "$REPO/nvim"
 	run_setup
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/codex-review")" = "$(realpath "$REPO")/codex/skills/codex-review" ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/obsidian-local")" = "$(realpath "$REPO")/scripts/obsidian/obsidian-local" ]
@@ -98,6 +101,8 @@ expected_agents() {
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/context-loader")" = "$(realpath "$REPO")/codex/skills/context-loader" ]
 	[ ! -e "$HOME_FIXTURE/.agents/skills/context-loader" ]
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/sample")" = "$(realpath "$REPO")/skills/sample" ]
+	[ "$(readlink "$HOME_FIXTURE/.config/nvim")" = "$(realpath "$REPO")/nvim" ]
+	[ "$(cat "$HOME_FIXTURE/.codex/fugu.config.toml")" = 'user fugu config' ]
 	[ -f "$HOME_FIXTURE/.codex/skills/codex-review/data" ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/codex-review/data")" = 'user data' ]
 	[ -d "$HOME_FIXTURE/.codex/skills/sample" ]
@@ -210,6 +215,27 @@ expected_agents() {
 	[ "$(readlink "$config")" = "$TEST_ROOT/other/models.json" ]
 }
 
+@test 'backup collision preserves both existing backup and local skill data' {
+	local timestamp=20300102030405 backup
+	backup="$HOME_FIXTURE/.agents/skill-backups/sample.backup-$timestamp"
+	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.agents/skill-backups"
+	printf 'local skill data\n' >"$HOME_FIXTURE/.agents/skills/sample"
+	printf 'existing backup data\n' >"$backup"
+	cat >"$BIN/date" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' '$timestamp'
+EOF
+	chmod +x "$BIN/date"
+
+	run run_setup
+
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"refusing to overwrite backup"* ]]
+	[ "$(<"$HOME_FIXTURE/.agents/skills/sample")" = 'local skill data' ]
+	[ "$(cat "$backup")" = 'existing backup data' ]
+	[ ! -L "$HOME_FIXTURE/.agents/skills/sample" ]
+}
+
 @test 'real shared skill data is backed up outside discovery and repeated setup is idempotent' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills/sample"
 	printf 'old sample skill\n' >"$HOME_FIXTURE/.agents/skills/sample/SKILL.md"
@@ -225,6 +251,7 @@ expected_agents() {
 	[ "${#agent_skill_backups[@]}" -eq 0 ]
 	[ -L "$HOME_FIXTURE/.agents/skills/sample" ]
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/sample")" = "$(realpath "$REPO")/skills/sample" ]
+	[ "$(readlink "$HOME_FIXTURE/.codex/skills/sample")" = "$(realpath "$REPO")/skills/sample" ]
 	run_setup
 	sample_backups=("$backup_root"/sample.backup-*)
 	[ "${#sample_backups[@]}" -eq 1 ]
@@ -516,6 +543,11 @@ prepare_1password() {
 @test 'signing configs are not linked without both prepared files or on non-WSL Linux' {
 	stub_kernel Darwin
 	prepare_1password
+	: >"$HOME_FIXTURE/.ssh/1password-github.pub"
+	run_setup
+	[ ! -L "$HOME_FIXTURE/.config/git/1password-signing.inc" ]
+	[ ! -L "$HOME_FIXTURE/.config/jj/conf.d/1password-signing.toml" ]
+	printf 'synthetic-public-key\n' >"$HOME_FIXTURE/.ssh/1password-github.pub"
 	rm "$HOME_FIXTURE/.ssh/1password-allowed-signers"
 	run_setup
 	[ ! -L "$HOME_FIXTURE/.config/git/1password-signing.inc" ]
