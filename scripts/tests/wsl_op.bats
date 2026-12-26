@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2030,SC2031
 
 setup() {
 	TEST_ROOT="$BATS_TEST_TMPDIR/op-fixture"
@@ -52,6 +53,7 @@ case " $* " in
 		printf '%s\r\n' "$json"
 		;;
 	*" run "*)
+		[[ " $* " == *' --environment '* || " $* " == *' --environment='* ]] || exit 0
 		while IFS= read -r name; do
 			unset "$name"
 			if [[ ${OP_RUN_SKIP:-} != 1 ]]; then export "$name=synthetic-secret"; fi
@@ -95,10 +97,29 @@ field() {
 	grep -m1 "^$1=" <<<"$output" | cut -d= -f2-
 }
 
-@test 'non-run subcommand is forwarded verbatim to op.exe' {
+@test 'non-run subcommand and run without environment are forwarded without listing secrets' {
 	run env PATH="$BIN:$PATH" WSLENV= "$WRAPPER" --account a vault list
 	[ "$status" -eq 0 ]
 	[ "$(cat "$ARGV_LOG")" = '--account a vault list' ]
+
+	: >"$ARGV_LOG"
+	run env PATH="$BIN:$PATH" WSLENV= "$WRAPPER" run -- touch "$TEST_ROOT/ran"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$ARGV_LOG")" = "run -- touch $TEST_ROOT/ran" ]
+	[ ! -e "$TEST_ROOT/ran" ]
+}
+
+@test 'invalid secret names are rejected before run and env file is removed' {
+	cd "$WORK"
+	run env PATH="$BIN:$PATH" WSLENV= TMPDIR="$TMP_DIR" WSL_DISTRO_NAME=Synthetic \
+		SYN_NAMES="SYN_KEY BAD-NAME" \
+		"$WRAPPER" run --environment ENV1 -- touch "$TEST_ROOT/ran"
+	[ "$status" -ne 0 ]
+	[[ $output == *'rejected secret name from environment'* ]]
+	[[ $(<"$ARGV_LOG") == *'environment secret list ENV1'* ]]
+	[[ ! $(<"$ARGV_LOG") =~ (^|[[:space:]])run([[:space:]]|$) ]]
+	[ ! -e "$TEST_ROOT/ran" ]
+	[ -z "$(ls -A "$TMP_DIR")" ]
 }
 
 @test 'run injects secrets, keeps parent env, cwd and exit status, and removes the env file' {
@@ -121,22 +142,21 @@ field() {
 	[ -z "$(ls -A "$TMP_DIR")" ]
 }
 
-@test 'global account flag is forwarded to both secret listing and run' {
-	cd "$WORK"
-	run env PATH="$BIN:$PARENT_BIN:$PATH" WSLENV= TMPDIR="$TMP_DIR" WSL_DISTRO_NAME=Synthetic \
-		"$WRAPPER" --account acct run --environment ENV1 -- "$TEST_ROOT/child.sh"
-	[ "$status" -eq 7 ]
-	log=$(cat "$ARGV_LOG")
-	[[ $log == *'--account acct environment secret list ENV1 --format json'* ]]
-	[[ $log == *'--account acct run --environment ENV1 -- wsl.exe'* ]]
-
+assert_account_forwarded() {
 	: >"$ARGV_LOG"
 	run env PATH="$BIN:$PARENT_BIN:$PATH" WSLENV= TMPDIR="$TMP_DIR" WSL_DISTRO_NAME=Synthetic \
-		"$WRAPPER" run --account acct --environment ENV1 -- "$TEST_ROOT/child.sh"
+		"$WRAPPER" "$@" --environment ENV1 -- "$TEST_ROOT/child.sh"
 	[ "$status" -eq 7 ]
+	local log
 	log=$(cat "$ARGV_LOG")
 	[[ $log == *'--account acct environment secret list ENV1 --format json'* ]]
 	[[ $log == *'--account acct run --environment ENV1 -- wsl.exe'* ]]
+}
+
+@test 'global account flag is forwarded from either position to secret listing and run' {
+	cd "$WORK"
+	assert_account_forwarded --account acct run
+	assert_account_forwarded run --account acct
 }
 
 @test 'OP_ACCOUNT reaches every op.exe call through WSLENV' {
@@ -154,7 +174,7 @@ field() {
 	[ "$status" -ne 0 ]
 	[[ $output != *synthetic-list-output* ]]
 	[ ! -e "$TEST_ROOT/ran" ]
-	[[ $(cat "$ARGV_LOG") != *' run '* ]]
+	[[ ! $(<"$ARGV_LOG") =~ (^|[[:space:]])run([[:space:]]|$) ]]
 }
 
 @test 'missing injected secret fails closed even when the parent exports the same name' {

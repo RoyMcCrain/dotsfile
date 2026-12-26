@@ -172,9 +172,14 @@ run_zsh_profile() {
 
 # --- 1Password SSH agent ---
 
-@test "fish config points SSH_AUTH_SOCK at the macOS 1Password agent socket" {
+@test "fish uses the WSL 1Password socket and prefers the macOS socket when both exist" {
 	link_repo_config
 	write_devbox_fish_stub
+	(cd "$HOME" && python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind(".1password-ssh-agent.sock")')
+	run run_fish "source '$HOME/.config/fish/config.fish'; echo \"sock:\$SSH_AUTH_SOCK\""
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"sock:$HOME/.1password-ssh-agent.sock"* ]]
+
 	local sock_dir="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t"
 	mkdir -p "$sock_dir"
 	# Bind relative to stay under the unix socket path length limit.

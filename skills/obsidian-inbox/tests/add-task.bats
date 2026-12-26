@@ -57,6 +57,14 @@ inbox_unchanged() {
 	diff -u "$TEST_ROOT/inbox.snapshot" "$INBOX"
 }
 
+section_tasks() {
+	awk -v heading="$1" '
+		$0 == heading { in_section=1; next }
+		in_section && /^## / { exit }
+		in_section { sub(/^- \[ \] $/, "- [ ]"); print }
+	' "$INBOX"
+}
+
 file_mode() {
 	stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"
 }
@@ -72,18 +80,9 @@ file_mode() {
 	# Assert
 	[ "$status" -eq 0 ]
 	[[ "$output" == "- [ ] Buy milk 📅 $due" ]]
-	local section
-	section=$(awk '
-		/^## 📅 期限あり$/ { show=1; next }
-		show && /^## / { exit }
-		show { print }
-	' "$INBOX")
-	[[ "$section" == *"- [ ] Buy milk 📅 $due"* ]]
-	local first second
-	first=$(printf '%s\n' "$section" | sed -n '1p')
-	second=$(printf '%s\n' "$section" | sed -n '2p')
-	[[ "$first" == "- [ ] Buy milk 📅 $due" ]]
-	[[ "$second" == "- [ ]" || "$second" == "- [ ] " ]]
+	local tasks
+	tasks=$(section_tasks '## 📅 期限あり')
+	[[ "$tasks" == "$output"$'\n- [ ]' ]]
 }
 
 @test "task without due date goes to the no-deadline section" {
@@ -96,18 +95,9 @@ file_mode() {
 	# Assert
 	[ "$status" -eq 0 ]
 	[[ "$output" == "- [ ] Read release notes" ]]
-	local section
-	section=$(awk '
-		/^## ⏳ 期限なし・あとで$/ { show=1; next }
-		show && /^## / { exit }
-		show { print }
-	' "$INBOX")
-	[[ "$section" == *"- [ ] Read release notes"* ]]
-	local first second
-	first=$(printf '%s\n' "$section" | sed -n '1p')
-	second=$(printf '%s\n' "$section" | sed -n '2p')
-	[[ "$first" == "- [ ] Read release notes" ]]
-	[[ "$second" == "- [ ]" || "$second" == "- [ ] " ]]
+	local tasks
+	tasks=$(section_tasks '## ⏳ 期限なし・あとで')
+	[[ "$tasks" == "$output"$'\n- [ ]' ]]
 }
 
 @test "priority task with due date goes to priority section with due and priority metadata" {
@@ -121,13 +111,7 @@ file_mode() {
 	# Assert
 	[ "$status" -eq 0 ]
 	[[ "$output" == "- [ ] Fix production bug 📅 $due ⏫" ]]
-	local section
-	section=$(awk '
-		/^## 🚨 最優先$/ { show=1; next }
-		show && /^## / { exit }
-		show { print }
-	' "$INBOX")
-	[[ "$section" == *"- [ ] Fix production bug 📅 $due ⏫"* ]]
+	[[ "$(section_tasks '## 🚨 最優先')" == *"- [ ] Fix production bug 📅 $due ⏫"* ]]
 }
 
 @test "preserves literal backslash sequences in task text" {
@@ -168,14 +152,9 @@ file_mode() {
 	# Assert
 	[ "$status" -eq 0 ]
 	[[ "$output" == "- [ ] New due task 📅 $due" ]]
-	local section
-	section=$(awk '
-		/^## 📅 期限あり$/ { show=1; next }
-		show && /^## / { exit }
-		show { print }
-	' "$INBOX")
-	[[ "$section" == *"- [ ] New due task 📅 $due"* ]]
-	[[ "$section" == *"- [ ] existing due task 📅 2099-01-01"* ]]
+	local tasks
+	tasks=$(section_tasks '## 📅 期限あり')
+	[[ "$tasks" == $'- [ ] existing due task 📅 2099-01-01\n\n'"$output" ]]
 }
 
 @test "invalid due date fails without modifying inbox" {
@@ -203,6 +182,35 @@ file_mode() {
 	# Assert
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"empty"* || "$output" == *"text"* ]]
+	inbox_unchanged
+}
+
+@test "task text containing LF or CR fails without modifying inbox" {
+	make_inbox_fixture
+	snapshot_inbox
+
+	local text
+	for text in $'first\nsecond' $'first\rsecond'; do
+		run bash "$SCRIPT" --file "$INBOX" -- "$text"
+
+		[ "$status" -ne 0 ]
+		[[ "$output" == *"newlines"* ]]
+		inbox_unchanged
+	done
+}
+
+@test "read-only inbox fails without modifying inbox" {
+	make_inbox_fixture
+	snapshot_inbox
+	chmod 444 "$INBOX"
+	if [[ -w $INBOX ]]; then
+		skip "current user can write to chmod 444 fixture"
+	fi
+
+	run bash "$SCRIPT" --file "$INBOX" -- "Cannot write task"
+
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"not readable/writable"* ]]
 	inbox_unchanged
 }
 

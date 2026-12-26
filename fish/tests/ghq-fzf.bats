@@ -19,7 +19,7 @@ setup() {
 	FZF_STDIN_LOG="$TEST_ROOT/fzf-stdin.log"
 	JJ_LOG="$TEST_ROOT/jj-args.log"
 	CD_LOG="$TEST_ROOT/cd.log"
-	mkdir -p "$HOME/.cache" "$HOME/.config/fish" "$STUB_BIN"
+	mkdir -p "$HOME/.config/fish" "$STUB_BIN"
 	export HOME USER="${USER:-testuser}" GHQ_ROOT FZF_LOG FZF_STDIN_LOG JJ_LOG CD_LOG
 	write_stubs
 }
@@ -156,10 +156,8 @@ cache_data_paths() {
 }
 
 file_mtime() {
-	if stat -f %m "$1" 2>/dev/null; then
-		return 0
-	fi
-	stat -c %Y "$1"
+	# GNU stat -f can print filesystem statistics even when it fails.
+	stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"
 }
 
 @test "lists all repositories before linked jj workspaces across hosts" {
@@ -264,7 +262,7 @@ file_mtime() {
 }
 
 @test "legacy cache signature without version prefix is regenerated" {
-	mkdir -p "$GHQ_ROOT/github.com/acme/only/.git"
+	mkdir -p "$HOME/.cache" "$GHQ_ROOT/github.com/acme/only/.git"
 	marker_file="$(mktemp)"
 	"$FD_BIN" -H -t d -t f -d 5 '^\.(git|jj)$' "$GHQ_ROOT" 2>/dev/null | tr -d '\r' | trim_trailing_slashes | sort >"$marker_file"
 	old_sig="$("$SHASUM_BIN" "$marker_file" | awk '{print $1}')"
@@ -279,7 +277,7 @@ file_mtime() {
 	[[ "$(cache_body)" == *"── Repositories ──"* ]]
 }
 
-@test "reuses cache when signature matches on second invocation" {
+@test "reuses the cache until a repository is added" {
 	mkdir -p "$GHQ_ROOT/github.com/acme/stable/.git"
 
 	run run_ghq_fzf
@@ -292,6 +290,11 @@ file_mtime() {
 	[ "$status" -eq 0 ]
 	[ "$(cat "$HOME/.cache/ghq-fzf-list.sig")" = "$first_sig" ]
 	[ "$(file_mtime "$HOME/.cache/ghq-fzf-list")" = "$frozen_mtime" ]
+
+	mkdir -p "$GHQ_ROOT/github.com/acme/new/.git"
+	run run_ghq_fzf
+	[ "$status" -eq 0 ]
+	cache_data_paths | rg -Fx 'github.com/acme/new'
 }
 
 @test "passes --no-sort to fzf and preserves repo-first order when filtering" {

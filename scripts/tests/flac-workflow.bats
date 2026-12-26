@@ -17,6 +17,12 @@ setup() {
 	ffmpeg -nostdin -v error -f lavfi -i color=c=red:s=32x32 -frames:v 1 "$COVER"
 }
 
+assert_no_stage() {
+	run fd -H -I -t d flac-stage "$WORK/out-parent"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
 # make_flac OUT RATE BITS CHANNELS [ffmpeg metadata args...]
 make_flac() {
 	local out=$1 rate=$2 bits=$3 channels=$4 fmt=s16
@@ -134,7 +140,7 @@ tag_values() {
 }
 
 @test "refuses an existing output directory without touching it" {
-	make_tree
+	make_flac "$IN/Album One/01.flac" 48000 24 2
 	mkdir -p "$OUT"
 	printf keep >"$OUT/sentinel"
 
@@ -143,10 +149,11 @@ tag_values() {
 	[ "$status" -ne 0 ]
 	[ "$(cat "$OUT/sentinel")" = keep ]
 	[ ! -e "$OUT/Album One" ]
+	assert_no_stage
 }
 
 @test "refuses a dangling symlink at the output path without writing through it" {
-	make_tree
+	make_flac "$IN/01.flac" 48000 24 2
 	ln -s "$WORK/missing-target" "$OUT"
 
 	run bash "$WF" "$IN" "$OUT"
@@ -154,6 +161,25 @@ tag_values() {
 	[ "$status" -ne 0 ]
 	[ ! -e "$WORK/missing-target" ]
 	[ "$(readlink -- "$OUT")" = "$WORK/missing-target" ]
+	assert_no_stage
+}
+
+@test "rejects an output missing ReplayGain tags and keeps other metadata" {
+	make_flac "$IN/01.flac" 48000 24 2 -metadata title='Keep this title'
+	stub_bin="$WORK/stub-bin"
+	mkdir -p "$stub_bin"
+	printf '#!/usr/bin/env bash\nexit 0\n' >"$stub_bin/rsgain"
+	chmod +x "$stub_bin/rsgain"
+
+	run env PATH="$stub_bin:$PATH" bash "$WF" "$IN" "$OUT"
+
+	[ "$status" -ne 0 ]
+	[ ! -e "$OUT" ]
+	[[ "$output" == *"missing REPLAYGAIN_"* ]]
+	stage=$(fd -H -I -t d flac-stage "$WORK/out-parent")
+	staged_track="$stage/tree/01.flac"
+	[ "$(tag_values "$staged_track" TITLE)" = 'Keep this title' ]
+	[ -z "$(tag_values "$staged_track" REPLAYGAIN_TRACK_GAIN)" ]
 }
 
 @test "refuses an output path inside the input tree" {
