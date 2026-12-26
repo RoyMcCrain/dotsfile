@@ -174,8 +174,9 @@ WSLでは、`gh auth login`で取得したOAuthトークンをGNOME Keyringに�
 - 既定の Keyring がある場合は、その現在のパスワードを 1Password に保存します。
 - Keyringがまだない場合は、1Passwordで専用のパスワードを生成して保存します。初回実行時に`login`が作成されます。
 - 1Password からパスワードを取得するのは、初回作成時と再ロック後の解除時だけです。
-- `GH_TOKEN` または `GITHUB_TOKEN` を明示的に設定した場合、解除処理もパスワードの取得もしません。
-- 解除に失敗した場合、`gh` は起動せずに終了します。
+- 接続先に対応するトークンを設定すると、解除処理が省略されます。`github.com`、`github.localhost`、`*.ghe.com`には`GH_TOKEN`または`GITHUB_TOKEN`を使います。GitHub Enterprise Serverのホストを明示した場合は`GH_ENTERPRISE_TOKEN`または`GITHUB_ENTERPRISE_TOKEN`を使います。
+- パスワードはDevboxの`$HOME/.local/share/devbox/global/default/.devbox/nix/profile/default/bin/bun`にだけ渡されます。`PATH`にある別のBunは使われません。
+- 1Passwordの応答待ちを含む解除処理が120秒を超えた場合や、解除に失敗した場合は、`gh`本体は起動しません。
 
 この自動解除は `gh` 限定で、1Password をロックしても Keyring の解除状態は変わりません。`gh auth status` で保存先が keyring と表示されることを確認してください。
 

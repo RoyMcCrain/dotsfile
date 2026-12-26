@@ -317,7 +317,7 @@ EOF
 
 @test 'WSL links the gh keyring wrapper and keeps foreign gh links and files' {
 	stub_kernel Linux 6.6.0-microsoft-standard-WSL2
-	mkdir -p "$REPO/scripts/wsl" "$HOME_FIXTURE/.local/share/dotsfile/wsl-bin"
+	mkdir -p "$REPO/scripts/wsl"
 	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/op"
 	printf '#!/usr/bin/env bash\n' >"$REPO/scripts/wsl/gh"
 	run run_setup

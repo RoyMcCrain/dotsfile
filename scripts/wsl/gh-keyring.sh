@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH=/usr/bin:/bin
 
 error() {
 	printf 'gh: %s\n' "$1" >&2; exit 1
@@ -58,6 +59,8 @@ fi
 reference=${GH_KEYRING_OP_REF:-'op://Personal/WSL GNOME Keyring/password'}
 account=${GH_OP_ACCOUNT:-my.1password.com}
 [[ $reference == op://* && $reference != *$'\n'* && $reference != *$'\r'* ]] || error '1Password の参照先が無効です'
+bun="$HOME/.local/share/devbox/global/default/.devbox/nix/profile/default/bin/bun"
+[[ -f $bun && -x $bun ]] || error 'Devbox の Bun を実行できません'
 [[ -d $dir/node_modules/@homebridge/dbus-native ]] || error "Bun 依存がありません。bun install --cwd $dir --frozen-lockfile --ignore-scripts を実行してください"
 op="$HOME/.local/bin/op.exe"
 [[ -x $op ]] || error '1Password CLI を実行できません'
@@ -66,13 +69,17 @@ mode=unlock
 set +e
 {
 	"$op" --account "$account" read --no-newline "$reference" </dev/null 2>/dev/null || {
-		printf '\0\0'; exit 1
+		printf '\0\0'
+		exit 1
 	}
 	printf '\0'
-} | env -u NODE_PATH -u NODE_OPTIONS -u BUN_OPTIONS -u BUN_ENV -u NODE_DEBUG bun --config=/dev/null --no-env-file --no-install "$dir/gh-keyring.ts" "$mode" "${collection_path:-/org/freedesktop/secrets/collection/login}" "$socket" "$owner" 2>/dev/null
-result=$?
+} | /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
+	"$bun" --config=/dev/null --no-env-file --no-install "$dir/gh-keyring.ts" \
+	"$mode" "${collection_path:-/org/freedesktop/secrets/collection/login}" "$socket" "$owner" 2>/dev/null
+pipeline_status=("${PIPESTATUS[@]}")
 set -e
-((result == 0)) || error 'GNOME Keyring を解除または作成できません。1Password のパスワードを確認してください'
+((pipeline_status[0] == 0)) || error '1Password からパスワードを取得できません'
+((pipeline_status[1] == 0)) || error 'GNOME Keyring を解除または作成できません'
 collection_path=${collection_path:-/org/freedesktop/secrets/collection/login}
 verified=$(alias_path default) || error '既定コレクションを再確認できません'
 [[ $verified == "$collection_path" ]] || error '既定コレクションが作成されていません'

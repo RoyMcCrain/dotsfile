@@ -166,6 +166,16 @@ end
 # WSL の gh ラッパーを PATH 先頭に置く（devbox・gcloud より前にする）
 # fish_user_paths を変える fish_add_path より後に置く（先頭を取り返されないため）
 set -l wsl_bin "$HOME/.local/share/dotsfile/wsl-bin"
-if test -x "$wsl_bin/gh"
-    fish_add_path --move --path "$wsl_bin"
+if test -L "$wsl_bin/gh"; and test -x "$wsl_bin/gh"
+    set -l config_dir (path dirname (path resolve (status filename)))
+    set -l repo_gh (path resolve "$config_dir/../scripts/wsl/gh")
+    if test (path resolve "$wsl_bin/gh") = "$repo_gh"
+        set -l cleaned_path
+        for path_entry in $PATH
+            if test -n "$path_entry"; and test "$path_entry" != "$wsl_bin"
+                set -a cleaned_path "$path_entry"
+            end
+        end
+        set -gx PATH "$wsl_bin" $cleaned_path
+    end
 end
