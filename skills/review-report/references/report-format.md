@@ -156,7 +156,7 @@ stored `acceptance.verdict` が導出値と一致しない場合は validation e
 | `riskReason`        | reviewed* | non-empty string | risk 判定根拠。implementation-only では省略可                                  |
 | `needsImprovement`  | no        | bool             | intent 説明不能時 true                                                         |
 | `improvementReason` | no        | string           | `needsImprovement=true` 時は non-empty 必須                                    |
-| `initialComment`    | no        | string           | グループコメント初期値（Hunk import 等）                                       |
+| `initialComment`    | no        | string           | グループコメント初期値                                                         |
 | `files`             | yes       | string[]         | 関連ファイルパス（空可）。秘密 path は error                                   |
 | `diffs`             | yes       | array            | snippet 配列（空可）                                                           |
 | `findings`          | reviewed* | array            | LLM 指摘配列（空可）。implementation-only では省略可                           |
@@ -381,7 +381,7 @@ acceptance report を review へ enrich する場合は、上の `intent`, `acce
       "mermaid": "flowchart LR\\n  A[Caller] --> B[auth-client]\\n  B --> C[API]"
     }
   ],
-  "initialComment": "Hunk: please verify auth migration",
+  "initialComment": "Please verify auth migration",
   "plan": { "provided": true, "label": "plans/001.md" },
   "repository": {
     "name": "dotsfile",

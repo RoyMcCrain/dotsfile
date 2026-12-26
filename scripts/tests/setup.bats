@@ -211,35 +211,23 @@ expected_agents() {
 }
 
 @test 'real shared skill data is backed up outside discovery and repeated setup is idempotent' {
-	mkdir -p "$HOME_FIXTURE/.agents/skills/sample" "$HOME_FIXTURE/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review"
+	mkdir -p "$HOME_FIXTURE/.agents/skills/sample"
 	printf 'old sample skill\n' >"$HOME_FIXTURE/.agents/skills/sample/SKILL.md"
 	printf 'sample user data\n' >"$HOME_FIXTURE/.agents/skills/sample/user-data"
-	mkdir -p "$HOME_FIXTURE/.agents/skills/hunk-review"
-	printf 'old hunk skill\n' >"$HOME_FIXTURE/.agents/skills/hunk-review/SKILL.md"
-	printf 'hunk user data\n' >"$HOME_FIXTURE/.agents/skills/hunk-review/user-data"
-	printf 'installed hunk skill\n' >"$HOME_FIXTURE/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review/SKILL.md"
 	run_setup
 	backup_root="$HOME_FIXTURE/.agents/skill-backups"
 	shopt -s nullglob
 	sample_backups=("$backup_root"/sample.backup-*)
-	hunk_backups=("$backup_root"/hunk-review.backup-*)
 	[ "${#sample_backups[@]}" -eq 1 ]
-	[ "${#hunk_backups[@]}" -eq 1 ]
 	[ "$(cat "${sample_backups[0]}/SKILL.md")" = 'old sample skill' ]
 	[ "$(cat "${sample_backups[0]}/user-data")" = 'sample user data' ]
-	[ "$(cat "${hunk_backups[0]}/SKILL.md")" = 'old hunk skill' ]
-	[ "$(cat "${hunk_backups[0]}/user-data")" = 'hunk user data' ]
-	agent_skill_backups=("$HOME_FIXTURE/.agents/skills"/sample.backup-* "$HOME_FIXTURE/.agents/skills"/hunk-review.backup-*)
+	agent_skill_backups=("$HOME_FIXTURE/.agents/skills"/sample.backup-*)
 	[ "${#agent_skill_backups[@]}" -eq 0 ]
 	[ -L "$HOME_FIXTURE/.agents/skills/sample" ]
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/sample")" = "$(realpath "$REPO")/skills/sample" ]
-	[ -L "$HOME_FIXTURE/.agents/skills/hunk-review" ]
-	[ "$(readlink "$HOME_FIXTURE/.agents/skills/hunk-review")" = "$HOME_FIXTURE/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review" ]
 	run_setup
 	sample_backups=("$backup_root"/sample.backup-*)
-	hunk_backups=("$backup_root"/hunk-review.backup-*)
 	[ "${#sample_backups[@]}" -eq 1 ]
-	[ "${#hunk_backups[@]}" -eq 1 ]
 }
 
 @test 'WSL optional service failures do not stop skill delivery; healthy service still succeeds' {
@@ -398,13 +386,17 @@ EOF
 	cmp "$REPO/devbox/runtime-packages/versions.json" "$HOME_FIXTURE/.local/share/devbox/global/default/runtime-packages/versions.json"
 }
 
-@test 'Hunk profile link is created before install and resolves after profile appears' {
-	run_setup
+@test 'setup retires only its own Hunk skill link' {
 	hunk="$HOME_FIXTURE/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review"
-	[ -L "$HOME_FIXTURE/.agents/skills/hunk-review" ]
-	mkdir -p "$hunk"
-	printf 'installed\n' >"$hunk/SKILL.md"
-	[ "$(cat "$HOME_FIXTURE/.agents/skills/hunk-review/SKILL.md")" = installed ]
+	link="$HOME_FIXTURE/.agents/skills/hunk-review"
+	mkdir -p "$HOME_FIXTURE/.agents/skills"
+	ln -s "$hunk" "$link"
+	run_setup
+	[ ! -L "$link" ]
+
+	ln -s "$TEST_ROOT/other/hunk-review" "$link"
+	run_setup
+	[ "$(readlink "$link")" = "$TEST_ROOT/other/hunk-review" ]
 }
 
 @test 'setup refuses symlink runtime destinations and retires only exact owned jj and AGY links' {

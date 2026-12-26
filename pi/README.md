@@ -662,7 +662,6 @@ exposure is controlled by which runtime directory links the skill.
 | `implementation-report` | 「実装レポート作って」 |
 | `review-verify` | 「裏取りして」 / verification パケット |
 | `codex-review` / `claude-review` | 単体 reviewer を明示指定時 |
-| `hunk-review` | Hunk バンドル（devbox 同梱） |
 
 **Implementation & PR**:
 

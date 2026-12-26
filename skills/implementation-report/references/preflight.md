@@ -13,12 +13,8 @@
      してはいけない**。
    - allowed paths だけを VCS diff に渡し、**sanitized patch を直接生成**する。
 3. **plan**: 実装分析（Stage 0）には一切渡さない。
-4. **Hunk（任意）**: live session があれば
-   `hunk session comment list --repo . --type user` で人間コメントを import
-   できる。必須ではない。コメントの old/new path にも `isSecretPath`
-   を適用し、secret path に紐づくコメントは取得・保存・subagent 送信しない。
-5. **ソース編集禁止**: tracked ファイルを変更しない。
-6. **repository metadata**: Stage 0 完了後に main agent が収集する。Stage 0
+4. **ソース編集禁止**: tracked ファイルを変更しない。
+5. **repository metadata**: Stage 0 完了後に main agent が収集する。Stage 0
    subagent には渡さない。
 
 ## スクリプト
