@@ -4,8 +4,7 @@
 |---------|------|
 | :Doc | ドキュメントを新しいタブで開く |
 | :Format | コードフォーマット実行 |
-| :ClaudeCode | Claude Codeセッション開始 |
-| :Messages | Vimメッセージ履歴表示 |
+| :messages | Vimメッセージ履歴表示 |
 | :checkhealth | Neovimヘルスチェック |
 | :Pc | AI Agent端末に "@相対パス" を追記 |
 | :Pt | 通常端末に相対パスを追記 |
