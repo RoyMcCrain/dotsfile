@@ -182,7 +182,7 @@ cd typescript && pnpm --filter @crm/connect build && cd ..
 2. **切る + セットアップ**: 上の「追加セットアップ」ブロックを `<name>=sentry-<番号>` / `dest=.../crm-sentry-<番号>` で実行する。
 3. **調査する**: 切った workspace で作業する。Sentry 情報の取り方は agent による。
    - Claude: Sentry MCP（URL をそのまま渡す）
-   - Codex 等: `mcp-delegate` 経由で Claude に委譲（Sentry MCP の owner が Claude の場合）
+   - Pi / Codex 等: 自身に設定済みの Sentry MCP を使う。無ければ、ユーザーに issue の内容を貼ってもらう
    - エラーメッセージ・culprit・tags（org_id, shop_domain 等）を起点にコードを追う。必要なら `cld db query` で裏取り。
 4. **結果を報告する**: ルートコーズ・影響範囲・対応の選択肢。
 5. **削除可否を必ず確認する**: 調査一段落後、修正の有無にかかわらず「この workspace（`sentry-<番号>`）を削除するか・残すか」を聞く。削除なら「4. workspace を消す」。残して修正する場合は完了後に再確認。

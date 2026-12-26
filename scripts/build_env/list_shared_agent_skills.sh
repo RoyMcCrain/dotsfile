@@ -35,6 +35,4 @@ if ((skill_count == 0)); then
 fi
 
 # codex/skills — Codex-native overrides Pi also loads
-for name in codex-review mcp-delegate; do
-	emit_required "${BASE_DIR}/codex/skills/${name}"
-done
+emit_required "${BASE_DIR}/codex/skills/codex-review"

@@ -72,7 +72,7 @@ link_shared_skills() {
 			link_managed "$effective_source" "$HOME/.codex/skills/$name"
 		fi
 	done <<<"$shared_skill_inventory_text"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
 		# Retired names should not remove foreign links or real user data.
 		for root in "$HOME/.agents/skills" "$HOME/.codex/skills"; do
 			[[ -L "$root/$name" && $(readlink "$root/$name") == "$BASE_DIR/skills/$name" ]] && rm -- "$root/$name"
@@ -209,6 +209,10 @@ done
 # Retire only pre-existing links exactly targeting this repository's legacy shared jj skill.
 for destination in "$HOME/.agents/skills/jj" "$HOME/.codex/skills/jj"; do
 	if [[ -L "$destination" && $(readlink "$destination") == "$BASE_DIR/skills/jj" ]]; then rm -- "$destination"; fi
+done
+# Retire only links exactly targeting this repository's removed mcp-delegate skill.
+for destination in "$HOME/.agents/skills/mcp-delegate" "$HOME/.codex/skills/mcp-delegate"; do
+	if [[ -L "$destination" && $(readlink "$destination") == "$BASE_DIR/codex/skills/mcp-delegate" ]]; then rm -- "$destination"; fi
 done
 
 # Repository-local hook configuration; no package installation or Devbox activation here.
