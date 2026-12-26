@@ -71,6 +71,8 @@ EOF
 	mkdir -p "$REPO/scripts/wsl"
 	printf '[Unit]\nDescription=synthetic WSL bridge\n' >"$REPO/scripts/wsl/1password-ssh-agent.service"
 	chmod +x "$BIN"/*
+	# Devbox の jq は下の固定 PATH にない。jq なしのテストが上書きするのでリンクにしない。
+	if command -v jq >/dev/null; then install -m 755 "$(command -v jq)" "$BIN/jq"; fi
 	PATH="$BIN:/usr/bin:/bin"
 	export PATH
 }
@@ -269,6 +271,18 @@ EOF
 			[[ $systemctl_calls == *'--user enable --now 1password-ssh-agent.service'* ]]
 		fi
 	done
+}
+
+@test 'only WSL exposes the shared wsl-browser command' {
+	mkdir -p "$REPO/skills/wsl-browser/scripts"
+	printf 'browser\n' >"$REPO/skills/wsl-browser/SKILL.md"
+	printf '#!/usr/bin/env node\n' >"$REPO/skills/wsl-browser/scripts/wsl-browser.mjs"
+	stub_kernel Linux 6.6.0
+	run_setup
+	[ ! -L "$HOME_FIXTURE/.local/bin/wsl-browser" ]
+	stub_kernel Linux 6.6.0-microsoft-standard-WSL2
+	run_setup
+	[ "$(realpath "$HOME_FIXTURE/.local/bin/wsl-browser")" = "$(realpath "$REPO")/skills/wsl-browser/scripts/wsl-browser.mjs" ]
 }
 
 @test 'WSL links WinGet op.exe into ~/.local/bin for 1Password Desktop integration' {

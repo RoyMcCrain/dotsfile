@@ -154,6 +154,7 @@ if [[ $(uname -r 2>/dev/null || true) == *microsoft* ]]; then
 		break
 	done
 	link_managed "$BASE_DIR/scripts/wsl/op" "$HOME/.local/bin/op"
+	link_managed "$BASE_DIR/skills/wsl-browser/scripts/wsl-browser.mjs" "$HOME/.local/bin/wsl-browser"
 	# 廃止した gh ラッパーのリンクを外す（gh は gh auth login の認証を使う）
 	wsl_gh="$HOME/.local/share/dotsfile/wsl-bin/gh"
 	if [[ -L "$wsl_gh" && $(readlink "$wsl_gh") == "$BASE_DIR/scripts/wsl/gh" ]]; then
