@@ -66,7 +66,7 @@ rm -fr ~/.cache/deno ~/.cache/dpp  # Clear cache on plugin errors
   - `settings.json` - Claude Code settings
 - `/skills/` - **Canonical shared skills** for Pi, Codex, Claude (via symlinks), and other agents. Exposed globally via `~/.agents/skills/` by setup scripts; intentionally not Pi's project-local `.agents/skills` discovery path.
 - `/codex/` - OpenAI Codex CLI config (symlinked to ~/.codex/)
-  - `/skills/` - Codex-native skill overrides (`codex-review`, `mcp-delegate`)
+  - `/skills/` - Codex-native skill overrides (`codex-review`)
 - `/antigravity/` - Antigravity CLI (agy) config (symlinked to ~/.gemini/antigravity-cli/, 旧 Gemini CLI)
 - `gitconfig`, `jjconfig.toml` - VCS configs
 

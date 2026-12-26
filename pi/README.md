@@ -641,7 +641,7 @@ After changing skills, re-run your dotfiles setup (or link manually) so
 | -------- | ---- |
 | `skills/` | **Canonical shared skills** for Pi, Codex, Claude (via symlinks), and other agents |
 | `claude/skills/` | Claude-only real skills (e.g. `crm-postmortem`) plus relative symlinks to `skills/` |
-| `codex/skills/` | Codex-native overrides (`codex-review`, `mcp-delegate`) |
+| `codex/skills/` | Codex-native overrides (`codex-review`) |
 
 Shared skills must exist once under `skills/`. Root `skills/` is the canonical source and is intentionally not Pi's project-local `.agents/skills` discovery directory; setup exposes it globally under `~/.agents/skills/`. `claude/skills/` exposes
 them to Claude Code via relative symlinks (never duplicate `SKILL.md` content).
@@ -677,8 +677,6 @@ exposure is controlled by which runtime directory links the skill.
 | Skill | Trigger |
 | ----- | ------- |
 | `jj-workspace` | workspace 切り、Sentry 調査 |
-| `mcp-delegate` | Slack/Sentry URL、OAuth MCP |
-| `devin-wiki` | Devin Wiki 参照・`ask_question`（Claude 経由・読取専用） |
 
 **Web research** (canonical under `skills/`):
 

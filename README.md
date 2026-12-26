@@ -117,19 +117,17 @@ end
 | キー | 用途 |
 | --- | --- |
 | `FIRECRAWL_API_KEY` | 専用 Firecrawl runner（例: `~/.agents/skills/firecrawl-cli/scripts/run.sh --status`。`firecrawl --status` 相当） |
-| `DEVIN_API_KEY` | 必要な場合のみ専用 Devin runner（例: `~/.agents/skills/devin-wiki/scripts/run.sh ask`。質問は従来どおり stdin で渡す）または必要な MCP クライアント |
+| `DEVIN_API_KEY` | Devin MCP を使うクライアントのみ（例: `codex/config.toml.example` の `mcp_servers.devin`） |
 | `OPEN_ROUTER_API_KEY` | 使用する推論 CLI のみ |
 | `OPEN_ROUTER_MANAGEMENT_KEY` | 任意の Pi 残高 extension（既定で無効）専用の別 Environment |
 
-Firecrawl / Devin の runner は、`*_ENV_ID` があれば `op run` を使い、失敗時は別の認証で再試行しません。ID 未設定なら従来の CLI 認証を使います。
+Firecrawl の runner は、`FIRECRAWL_ENV_ID` があれば `op run` を使い、失敗時は別の認証で再試行しません。ID 未設定なら従来の CLI 認証を使います。
 
 端末ごとの設定例（`~/.config/fish/conf.d/1password-environments.fish`）。API キーは書かず、Environment ID とサインインアドレスだけを設定します。
 
 ```fish
 set -gx FIRECRAWL_ENV_ID '<firecrawl-env-id>'
 set -gx FIRECRAWL_OP_ACCOUNT '<your-firecrawl-account>.1password.com'
-set -gx DEVIN_ENV_ID '<devin-env-id>'
-set -gx DEVIN_OP_ACCOUNT '<your-devin-account>.1password.com'
 ```
 
 複数アカウントの場合は `OP_ACCOUNT` をグローバルに固定せず、各 `*_OP_ACCOUNT` で指定します。単一アカウントならこの指定は省略できます。プロジェクト別に切り替える場合は、上記の `.envrc` で ID とアカウントを一緒に設定します。設定後は新しい Fish を開き、エージェントを起動し直してください。

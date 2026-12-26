@@ -25,7 +25,7 @@ EOF
 		mkdir -p "$REPO/skills/$name"
 		printf 'synthetic %s\n' "$name" >"$REPO/skills/$name/SKILL.md"
 	done
-	for name in codex-review mcp-delegate context-loader; do
+	for name in codex-review context-loader; do
 		mkdir -p "$REPO/codex/skills/$name"
 		printf 'native %s\n' "$name" >"$REPO/codex/skills/$name/SKILL.md"
 	done
@@ -93,8 +93,6 @@ expected_agents() {
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/codex-review")" = "$(realpath "$REPO")/codex/skills/codex-review" ]
 	[ "$(readlink "$HOME_FIXTURE/.local/bin/obsidian-local")" = "$(realpath "$REPO")/scripts/obsidian/obsidian-local" ]
 	[ -x "$HOME_FIXTURE/.local/bin/obsidian-local" ]
-	[ "$(readlink "$HOME_FIXTURE/.agents/skills/mcp-delegate")" = "$(realpath "$REPO")/codex/skills/mcp-delegate" ]
-	[ "$(readlink "$HOME_FIXTURE/.codex/skills/mcp-delegate")" = "$(realpath "$REPO")/codex/skills/mcp-delegate" ]
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/context-loader")" = "$(realpath "$REPO")/codex/skills/context-loader" ]
 	[ ! -e "$HOME_FIXTURE/.agents/skills/context-loader" ]
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/sample")" = "$(realpath "$REPO")/skills/sample" ]
@@ -310,7 +308,7 @@ EOF
 
 @test 'retired exact repository links are removed from both skill roots only' {
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
 		[[ $name == large-diff-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.agents/skills/$name"
 		[[ $name == cursor-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.codex/skills/$name"
 	done
@@ -329,7 +327,7 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/fugu")" = "$TEST_ROOT/foreign" ]
 	[ "$(cat "$HOME_FIXTURE/.agents/skills/large-diff-review/data")" = 'agent data' ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/cursor-review/data")" = 'codex data' ]
-	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search; do
+	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
 		[ ! -e "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -L "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -e "$HOME_FIXTURE/.codex/skills/$name" ]
@@ -438,6 +436,26 @@ EOF
 	[ "$status" -ne 0 ]
 	[ -L "$runtime/flake.nix" ]
 	[ "$(cat "$TEST_ROOT/sentinel")" = 'external sentinel' ]
+}
+
+@test 'setup retires only its own mcp-delegate links' {
+	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills"
+	ln -s "$(realpath "$REPO")/codex/skills/mcp-delegate" "$HOME_FIXTURE/.agents/skills/mcp-delegate"
+	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.codex/skills/mcp-delegate"
+
+	run_setup
+
+	[ ! -L "$HOME_FIXTURE/.agents/skills/mcp-delegate" ]
+	[ "$(readlink "$HOME_FIXTURE/.codex/skills/mcp-delegate")" = "$TEST_ROOT/foreign" ]
+
+	rm "$HOME_FIXTURE/.codex/skills/mcp-delegate"
+	ln -s "$(realpath "$REPO")/codex/skills/mcp-delegate" "$HOME_FIXTURE/.codex/skills/mcp-delegate"
+	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.agents/skills/mcp-delegate"
+
+	run_setup
+
+	[ ! -L "$HOME_FIXTURE/.codex/skills/mcp-delegate" ]
+	[ "$(readlink "$HOME_FIXTURE/.agents/skills/mcp-delegate")" = "$TEST_ROOT/foreign" ]
 }
 
 @test 'setup preserves a real user-owned retired jj directory' {

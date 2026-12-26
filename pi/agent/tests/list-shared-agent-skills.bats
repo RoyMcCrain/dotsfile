@@ -21,9 +21,7 @@ make_shared_skills() {
 	for name in alpha beta gamma; do
 		make_skill "skills/$name"
 	done
-	for name in codex-review mcp-delegate; do
-		make_skill "codex/skills/$name"
-	done
+	make_skill "codex/skills/codex-review"
 }
 
 @test "emits every immediate skills directory deterministically" {
@@ -33,8 +31,8 @@ make_shared_skills() {
 	run bash "$SCRIPT" "$ROOT"
 
 	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" = "5" ]
-	[[ "$output" == "$ROOT/skills/alpha"$'\n'"$ROOT/skills/beta"$'\n'"$ROOT/skills/gamma"$'\n'"$ROOT/codex/skills/codex-review"$'\n'"$ROOT/codex/skills/mcp-delegate" ]]
+	[ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" = "4" ]
+	[[ "$output" == "$ROOT/skills/alpha"$'\n'"$ROOT/skills/beta"$'\n'"$ROOT/skills/gamma"$'\n'"$ROOT/codex/skills/codex-review" ]]
 	[[ "$output" != *"crm-postmortem"* ]]
 	[[ "$output" != *"claude/skills"* ]]
 }
@@ -67,7 +65,6 @@ make_shared_skills() {
 @test "fails when skills has no skill directories" {
 	mkdir -p "$ROOT/skills"
 	make_skill "codex/skills/codex-review"
-	make_skill "codex/skills/mcp-delegate"
 
 	run bash "$SCRIPT" "$ROOT"
 
