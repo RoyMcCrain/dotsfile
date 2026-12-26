@@ -46,16 +46,12 @@ secret-safe patch と repository metadata は implementation-report の script
 3. **plan**: ユーザー指定または作業中 plan ファイル。**Stage 1
    には一切渡さない**（main agent も Stage 1 前に plan
    を参照してグループ化しない）。
-4. **Hunk（任意）**: live session があれば
-   `hunk session comment list --repo . --type user` で人間コメントを import
-   可能。group の `initialComment` または top-level `initialComment`
-   にマッピングする。Hunk は必須ではない。
-5. **ソース編集禁止**: この skill は review のみ。tracked ファイルを変更しない。
-6. **既存レポート**: ユーザー指定の `report.json` / レポート dir
+4. **ソース編集禁止**: この skill は review のみ。tracked ファイルを変更しない。
+5. **既存レポート**: ユーザー指定の `report.json` / レポート dir
    が最優先。存在すれば `reportId`, `repository`, `intent`, `acceptance`,
    `diagrams`, `overview`, group `id/title/intent/files/diffs` 等を
    **保持**し、review フィールドだけ merge する。
-7. **repository metadata**: 新規作成時は
+6. **repository metadata**: 新規作成時は
    [../implementation-report/scripts/collect_repository_metadata.ts](../implementation-report/scripts/collect_repository_metadata.ts)
    を Stage 0 **後** に呼ぶ（Stage 1/2 subagent には渡さない）。詳細は
    [../implementation-report/references/repository-metadata.md](../implementation-report/references/repository-metadata.md)。
@@ -280,5 +276,4 @@ cmux markdown ではなく **HTML ファイル** を直接開く。
   review 依頼向け）
 - `/review-verify` — 裏取りパケットの事実確認自動化（Stage
   3）。**レビュー完了後のみ**
-- `hunk-review` — live Hunk session 操作（任意）
 - `/cmux-markdown` — plan 表示（本 skill の HTML レポートとは別）

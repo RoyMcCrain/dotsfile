@@ -51,7 +51,6 @@
     "bats@latest",
     "taplo@latest",
     "github:yusukebe/ax",
-    "hunk@latest",
     "hyperfine@latest",
     "rsgain@latest",
     "cloudflared@latest",

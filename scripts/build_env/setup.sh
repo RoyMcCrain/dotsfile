@@ -7,8 +7,8 @@ BASE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 say() { printf '%s\n' "$*"; }
 
 link_managed() {
-	local source=$1 destination=$2 allow_missing=${3:-false} parent backup
-	[[ -e "$source" || -L "$source" || "$allow_missing" == true ]] || {
+	local source=$1 destination=$2 parent backup
+	[[ -e "$source" || -L "$source" ]] || {
 		say "skip (missing source): $source"
 		return 0
 	}
@@ -78,9 +78,10 @@ link_shared_skills() {
 			[[ -L "$root/$name" && $(readlink "$root/$name") == "$BASE_DIR/skills/$name" ]] && rm -- "$root/$name"
 		done
 	done
+	# Hunk is no longer installed; retire only the link that setup used to create.
 	local hunk="$HOME/.local/share/devbox/global/default/.devbox/nix/profile/default/share/hunk/skills/hunk-review"
-	# This stable Devbox profile path is populated by the later install.
-	link_managed "$hunk" "$HOME/.agents/skills/hunk-review" true
+	local hunk_link="$HOME/.agents/skills/hunk-review"
+	if [[ -L "$hunk_link" && $(readlink "$hunk_link") == "$hunk" ]]; then rm -- "$hunk_link"; fi
 }
 
 say "Setting up dotfiles from $BASE_DIR"
@@ -135,7 +136,6 @@ done
 
 for spec in \
 	"$BASE_DIR/jjconfig.toml:$HOME/.config/jj/config.toml" \
-	"$BASE_DIR/hunk/config.toml:$HOME/.config/hunk/config.toml" \
 	"$BASE_DIR/cmux:$HOME/.config/cmux" \
 	"$BASE_DIR/ghostty:$HOME/.config/ghostty" \
 	"$BASE_DIR/ssh/config:$HOME/.ssh/config"; do
