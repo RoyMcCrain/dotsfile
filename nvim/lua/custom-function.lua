@@ -186,25 +186,6 @@ M.toggle_terminal = function()
   end
 end
 
---- 現在のプロジェクトに対してyarn lintコマンドを実行します。
--- この関数はpackage.jsonで定義されたyarn lintスクリプトを実行します。
--- @return nil
-M.yarn_lint = function()
-  local file_path = vim.fn.expand('%:p')
-  local cmd = 'yarn lint --fix ' .. vim.fn.shellescape(file_path)
-  local output = vim.fn.system(cmd)
-  local exit_code = vim.v.shell_error
-
-  if exit_code == 0 then
-    vim.cmd('e') -- ファイルを再読み込み
-    print("eslintによるフォーマットが完了しました。")
-  else
-    vim.api.nvim_err_writeln("エラー: eslintのフォーマットに失敗しました。")
-    vim.api.nvim_err_writeln(output)
-  end
-end
-
-
 -- 現在開いているファイルを非同期にVisual Studio Codeで開きます。
 -- @return nil
 M.open_in_code = function()
@@ -281,29 +262,6 @@ M.format_json = function(opts)
   else
     -- エラーの場合
     vim.notify('JSONフォーマットエラー: ' .. (result.stderr or 'Unknown error'), vim.log.levels.ERROR)
-  end
-end
-
--- ターミナルに現在のファイルの相対パスを追加
--- @return nil
-M.term_put_relpath = function(prefix)
-  local path = vim.fn.expand('%')
-
-  -- 既に端末上でなければ端末を開いてフォーカス
-  if vim.bo.buftype ~= 'terminal' then
-    M.toggle_terminal()
-  end
-
-  -- 送る文字列（デフォルトはスペース接頭）
-  local p = prefix
-  if p == nil or p == '' then
-    p = ' '
-  end
-
-  -- 現在の端末ジョブに文字列を送信（改行なしで追加）
-  local job = vim.b.terminal_job_id
-  if job then
-    vim.fn.chansend(job, p .. path)
   end
 end
 
