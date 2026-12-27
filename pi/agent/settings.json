@@ -29,7 +29,7 @@
   ],
   "lastChangelogVersion": "1.11.0",
   "packages": [
-    "https://github.com/earendil-works/pi-claude-code@d5b5e04c314d3452d357174d16d10dda34daa2d2",
+    "https://github.com/earendil-works/pi-claude-code@53f46bb5f05ac97c01f077b5bc7b6bb765ce415f",
     "npm:pi-muse-provider"
   ],
   "prompts": [
