@@ -182,7 +182,7 @@ link_managed "$BASE_DIR/antigravity/skills/context-loader" "$HOME/.gemini/antigr
 
 pi_models_link="$HOME/.pi/agent/models.json"
 if [[ -L "$pi_models_link" && ! -e "$pi_models_link" && $(readlink "$pi_models_link") == "$BASE_DIR/pi/agent/models.json" ]]; then rm -- "$pi_models_link"; fi
-for item in APPEND_SYSTEM.md settings.json model-roles.json resolve-model.sh extensions lib; do
+for item in APPEND_SYSTEM.md settings.json mcp.json model-roles.json resolve-model.sh extensions lib; do
 	link_managed "$BASE_DIR/pi/agent/$item" "$HOME/.pi/agent/$item"
 done
 link_managed "$HOME/.agents/generated/pi-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"

@@ -67,7 +67,7 @@ Claude Code、Pi、Codex CLI、Antigravity CLI (agy) の設定を管理する。
 
 ```
 claude/        → ~/.claude/                  # rules, skills, hooks
-pi/agent/      → ~/.pi/agent/                # APPEND_SYSTEM.md, extensions
+pi/agent/      → ~/.pi/agent/                # APPEND_SYSTEM.md, mcp.json, extensions
 codex/         → ~/.codex/                   # instructions.md, hooks
 antigravity/   → ~/.gemini/antigravity-cli/  # AGENTS.md, instructions.md (旧 Gemini CLI)
 ```
