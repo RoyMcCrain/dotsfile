@@ -1,0 +1,65 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "slack": {
+      "url": "https://mcp.slack.com/mcp",
+      "description": "Read Slack channels and threads, and search public messages",
+      "oauth": {
+        "clientId": "3225142233302.13043896396928",
+        "callbackUrl": "http://localhost:3118/callback",
+        "scope": "channels:history groups:history channels:read groups:read users:read search:read.public"
+      },
+      "toolExposure": {
+        "slack_send_message*": "hidden",
+        "slack_schedule_message": "hidden",
+        "slack_create_canvas": "hidden",
+        "slack_update_canvas": "hidden"
+      }
+    },
+    "sentry": {
+      "url": "https://mcp.sentry.dev/mcp/zero-color",
+      "toolExposure": {
+        "update_issue": "codemode",
+        "create_*": "hidden",
+        "update_*": "hidden",
+        "delete_*": "hidden",
+        "add_team_to_project": "hidden",
+        "remove_team_from_project": "hidden",
+        "approve_snapshot": "hidden",
+        "onboarding_status_update": "hidden",
+        "submit_feedback_to_sentry_team": "hidden"
+      }
+    },
+    "grafana": {
+      "url": "https://mcp.grafana.com/mcp",
+      "toolExposure": {
+        "query_sql": "hidden",
+        "query_influxdb": "hidden",
+        "render_grafana_app": "hidden",
+        "run_gcx_command": "hidden",
+        "send_feedback": "hidden"
+      }
+    },
+    "notion": {
+      "url": "https://mcp.notion.com/mcp",
+      "toolExposure": {
+        "notion-create-*": "hidden",
+        "notion-update-*": "hidden",
+        "notion-delete-*": "hidden",
+        "notion-restore-*": "hidden",
+        "notion-convert-*": "hidden",
+        "notion-set-*": "hidden",
+        "notion-complete-mcp-setup": "hidden",
+        "notion-duplicate-page": "hidden",
+        "notion-link-meeting-note-to-calendar-event": "hidden",
+        "notion-move-pages": "hidden",
+        "notion-resolve-suggested-edit": "hidden",
+        "notion-upload-skill": "hidden"
+      }
+    },
+    "figma": {
+      "url": "http://127.0.0.1:3845/mcp",
+      "enabled": false
+    }
+  }
+}
