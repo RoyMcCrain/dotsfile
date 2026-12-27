@@ -120,6 +120,10 @@ switch (uname)
         if test -d $devbox_bin
             fish_add_path --move --path $devbox_bin
         end
+        # docker CLI と認証ヘルパーは Kiri 同梱のものを使う
+        if test -d "$HOME/.kiri/bin"
+            fish_add_path --append $HOME/.kiri/bin
+        end
     case Linux
         # Linux用の設定
         set -gx RUBY_CONFIGURE_OPTS "--with-openssl-dir=/usr"

@@ -21,8 +21,6 @@ cask "clipy"
 cask "cmux"
 # Write, edit, and chat about your code with AI
 cask "cursor"
-# App to build and share containerised applications and microservices
-cask "docker-desktop"
 # Collaborative team software
 cask "figma"
 # Terminal emulator that uses platform-native UI and GPU acceleration
@@ -31,6 +29,8 @@ cask "ghostty"
 cask "google-chrome"
 # Terminal emulator as alternative to Apple's Terminal app
 cask "iterm2"
+# Container runtime that runs Docker images in a Linux VM
+cask "kiri"
 # Discover, download, and run local LLMs
 cask "lm-studio"
 # Reverse proxy, secure introspectable tunnels to localhost
