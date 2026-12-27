@@ -138,6 +138,7 @@ for spec in \
 	"$BASE_DIR/jjconfig.toml:$HOME/.config/jj/config.toml" \
 	"$BASE_DIR/cmux:$HOME/.config/cmux" \
 	"$BASE_DIR/ghostty:$HOME/.config/ghostty" \
+	"$BASE_DIR/rex:$HOME/.config/rex" \
 	"$BASE_DIR/ssh/config:$HOME/.ssh/config"; do
 	link_managed "${spec%%:*}" "${spec#*:}"
 done

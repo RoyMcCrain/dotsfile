@@ -1,0 +1,2 @@
+-- Rex config. Docs: https://www.superlogical.com/rex/docs/llms.txt
+-- Empty on purpose: Rex's defaults are used as they are.
