@@ -568,7 +568,8 @@ workspace removal. A small index with topic names and note counts is injected at
 - `recall_memory` — read saved notes. `query` takes space-separated topic names or
   keywords; notes matching any word are returned, best match first. Without `query`
   the whole file is returned.
-- `remember` — append one durable note (deduped; `[topic]` tag optional).
+- `remember` — append one durable note (deduped; `[topic]` tag optional). Notes over
+  220 characters are rejected, not cut.
 - `review_memory` — **agent-callable** consolidation tool. Saying e.g. 「メモリ整理して」
   triggers it: it rewrites `memory.md` in one LLM pass (using the current model)
   with a temporary `.bak` backup removed after a successful save.
@@ -587,6 +588,8 @@ after a successful save** (retained if saving fails). The `review_memory` tool
 overwrites directly (no confirm); the slash command asks to confirm and reports
 before/after note counts. A cleanup failure after saving is reported as a success
 with a warning, not a failed consolidation; an already absent backup is harmless.
+If another session rewrites the file during the LLM pass, that version is kept and
+both paths report `Skipped: ...` instead of a failure.
 The extension also nudges (session_start index) to consolidate once memory grows
 past ~16KB.
 

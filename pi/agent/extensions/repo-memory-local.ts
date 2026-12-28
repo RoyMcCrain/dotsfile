@@ -27,6 +27,22 @@ const errorMessage = (error: unknown) => {
   return String(error);
 };
 
+class MemoryRewrittenError extends Error {}
+
+// Another session's rewrite is not a failure: memory was just consolidated, so this pass can be dropped.
+const describeApplyError = (error: unknown, failurePrefix: string) => {
+  if (error instanceof MemoryRewrittenError) {
+    return { message: error.message, level: "info" as const };
+  }
+  return { message: `${failurePrefix}: ${errorMessage(error)}`, level: "error" as const };
+};
+
+const noteProblem = (note: string) => {
+  if (!note) return "Nothing to save (note was empty).";
+  if (note.length <= MAX_MEMORY_ITEM_CHARS) return undefined;
+  return `Not saved: the note is ${note.length} characters; the limit is ${MAX_MEMORY_ITEM_CHARS}. Shorten it or split it into separate notes.`;
+};
+
 const isEnoent = (error: unknown) => {
   if (error && typeof error === "object" && "code" in error) {
     return error.code === "ENOENT";
@@ -255,14 +271,15 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
       "When repo memory has grown large or accumulated overlapping notes, use review_memory to consolidate it (dedupe/prune).",
     ],
     parameters: Type.Object({
-      note: Type.String({ description: "Durable repo-specific note to save" }),
+      note: Type.String({
+        description: `Durable repo-specific note to save (max ${MAX_MEMORY_ITEM_CHARS} characters; longer notes are rejected)`,
+      }),
       topic: Type.Optional(Type.String({ description: "Optional topic tag for the note" })),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      const note = params.note.trim().slice(0, MAX_MEMORY_ITEM_CHARS);
-      if (!note) {
-        return { content: [{ type: "text", text: "Nothing to save (note was empty)." }] };
-      }
+      const note = params.note.trim();
+      const problem = noteProblem(note);
+      if (problem) return { content: [{ type: "text", text: problem }] };
 
       const existingText = (await readMemoryText(memoryPath)) ?? "";
       const normalized = normalizeMemory(note);
@@ -369,7 +386,9 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
     // Sessions in other workspaces share this file and may write while the model runs.
     const current = await readFile(memoryPath, "utf8");
     if (!current.startsWith(rawContent)) {
-      throw new Error("memory was rewritten by another session; run the review again");
+      throw new MemoryRewrittenError(
+        "Skipped: another session rewrote repo memory during this review. Its version was kept; no retry is needed.",
+      );
     }
     const addedNotes = current.slice(rawContent.length);
     await writeFile(`${memoryPath}.bak`, current, { encoding: "utf8", mode: 0o600 });
@@ -421,9 +440,8 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
       try {
         cleanupWarning = await applyConsolidation(result.rawContent, result.curated);
       } catch (error) {
-        return {
-          content: [{ type: "text", text: `Failed to apply consolidated memory: ${errorMessage(error)}` }],
-        };
+        const { message } = describeApplyError(error, "Failed to apply consolidated memory");
+        return { content: [{ type: "text", text: message }] };
       }
 
       const summary =
@@ -500,7 +518,8 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
           }
         }
       } catch (error) {
-        ctx.ui.notify(`Failed to review repo memory: ${errorMessage(error)}`, "error");
+        const { message, level } = describeApplyError(error, "Failed to review repo memory");
+        ctx.ui.notify(message, level);
       }
     },
   });
