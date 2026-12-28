@@ -1,7 +1,7 @@
-// プレビュー環境の許可リストを読む。設定が不正なら undefined を返し、呼び出し側は実行を止める
+// サブドメインの許可リストを読む。設定が不正なら undefined を返し、呼び出し側は実行を止める
 import { readFileSync } from 'node:fs';
 
-const FIELDS = ['appOrigin', 'repo', 'previewOrigin', 'loginPath', 'workflow', 'check'];
+const FIELDS = ['appOrigin', 'repo', 'subdomainOrigin', 'loginPath', 'workflow', 'check'];
 const PLACEHOLDER = '{number}';
 
 const isObject = (value) => value !== null && typeof value === 'object';
@@ -10,7 +10,7 @@ const isText = (value) => typeof value === 'string' && value.trim() !== '';
 // パスは固定する。環境変数や引数で変えられると、許可を迂回できるため
 const readConfig = () => {
   try {
-    return JSON.parse(readFileSync(new URL('../previews.local.json', import.meta.url), 'utf8'));
+    return JSON.parse(readFileSync(new URL('../subdomains.local.json', import.meta.url), 'utf8'));
   } catch {
     return undefined;
   }
@@ -49,19 +49,19 @@ const isLoginPath = (loginPath, origin) => {
   }
 };
 
-const toPreview = (entry, prNumber) => {
-  const origin = entry.previewOrigin.replace(PLACEHOLDER, String(prNumber));
+const toSubdomain = (entry, prNumber) => {
+  const origin = entry.subdomainOrigin.replace(PLACEHOLDER, String(prNumber));
   return {
     appOrigin: entry.appOrigin, repo: entry.repo, origin, loginUrl: origin + entry.loginPath, workflow: entry.workflow, check: entry.check,
   };
 };
 
-const isSafePreview = (entry, preview) => isGithubRepo(entry.repo) && isHttpsOrigin(entry.appOrigin)
-  && isHttpsOrigin(preview.origin) && isLoginPath(entry.loginPath, preview.origin);
+const isSafeSubdomain = (entry, subdomain) => isGithubRepo(entry.repo) && isHttpsOrigin(entry.appOrigin)
+  && isHttpsOrigin(subdomain.origin) && isLoginPath(entry.loginPath, subdomain.origin);
 
-export const readPreview = (name, prNumber) => {
+export const readSubdomain = (name, prNumber) => {
   const entry = findEntry(readConfig(), name);
-  if (!isValidEntry(entry) || entry.previewOrigin.split(PLACEHOLDER).length !== 2) return undefined;
-  const preview = toPreview(entry, prNumber);
-  return isSafePreview(entry, preview) ? preview : undefined;
+  if (!isValidEntry(entry) || entry.subdomainOrigin.split(PLACEHOLDER).length !== 2) return undefined;
+  const subdomain = toSubdomain(entry, prNumber);
+  return isSafeSubdomain(entry, subdomain) ? subdomain : undefined;
 };

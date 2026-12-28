@@ -46,19 +46,19 @@ process.stdout.write(fs.readFileSync(process.env.LOG + '.pr', 'utf8'));
 `;
 
 const sha = 'a'.repeat(40);
-const preview = `## Preview URL\r\nPreview is now available for this PR (commit: ${sha})\r\nhttps://pr-1234.example.com\r\n`;
+const previewComment = `## Preview URL\r\nPreview is now available for this PR (commit: ${sha})\r\nhttps://pr-1234.example.com\r\n`;
 const check = { name: 'deploy-preview', workflowName: 'Deploy preview', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const approvedPr = {
   number: 1234, state: 'OPEN', isCrossRepository: false, headRefOid: sha,
-  comments: [{ author: { login: 'github-actions' }, body: preview }],
+  comments: [{ author: { login: 'github-actions' }, body: previewComment }],
   statusCheckRollup: [check],
 };
-const previewOrigin = 'https://pr-1234.example.com';
+const subdomainOrigin = 'https://pr-1234.example.com';
 const appItem = [{ href: 'https://app.example.com/login', primary: true }];
-const previewArgs = ['--preview', 'example', '1234'];
-const allowlistError = '許可リスト（previews.local.json）に有効な設定がありません。利用者に確認してください。';
+const subdomainArgs = ['--subdomain', 'example', '1234'];
+const allowlistError = '許可リスト（subdomains.local.json）に有効な設定がありません。利用者に確認してください。';
 const exampleEntry = {
-  appOrigin: 'https://app.example.com', repo: 'github.com/example-org/example-app', previewOrigin: 'https://pr-{number}.example.com',
+  appOrigin: 'https://app.example.com', repo: 'github.com/example-org/example-app', subdomainOrigin: 'https://pr-{number}.example.com',
   loginPath: '/login', workflow: 'Deploy preview', check: 'deploy-preview',
 };
 const allowlist = (entry = exampleEntry) => JSON.stringify({ example: entry });
@@ -71,7 +71,7 @@ const run = async (t, { origin = 'https://example.com', pagePath = '/login', sel
   const log = path.join(dir, 'log');
   await cp(scriptsDir, path.join(dir, 'scripts'), { recursive: true });
   // null のときは許可リストがない状態にする
-  if (config !== null) await writeFile(path.join(dir, 'previews.local.json'), config);
+  if (config !== null) await writeFile(path.join(dir, 'subdomains.local.json'), config);
   await mkdir(bin);
   const item = JSON.stringify({ urls, fields });
   await writeFile(path.join(bin, 'op'), op(item));
@@ -123,8 +123,8 @@ test('fails when the input or the TOTP is missing', async (t) => {
   assert.equal((await run(t, { fields: [] })).status, 1);
 });
 
-test('fills the TOTP on the approved preview login page without exposing it', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs });
+test('fills the TOTP on the approved subdomain login page without exposing it', async (t) => {
+  const result = await run(t, { origin: subdomainOrigin, urls: appItem, args: subdomainArgs });
   assert.equal(result.status, 0);
   assert.equal(result.value, '123456');
   assert.equal(result.gh, 'pr view 1234 --repo github.com/example-org/example-app --json number,state,isCrossRepository,headRefOid,comments,statusCheckRollup');
@@ -138,10 +138,10 @@ test('fills a registered site without an allowlist', async (t) => {
 });
 
 test('uses only the named allowlist entry', async (t) => {
-  const other = { ...exampleEntry, appOrigin: 'https://app.example.net', repo: 'github.com/example-org/other-app', previewOrigin: 'https://pr-{number}.example.net' };
+  const other = { ...exampleEntry, appOrigin: 'https://app.example.net', repo: 'github.com/example-org/other-app', subdomainOrigin: 'https://pr-{number}.example.net' };
   const origin = 'https://pr-1234.example.net';
-  const pr = { ...approvedPr, comments: [{ ...approvedPr.comments[0], body: preview.replace(previewOrigin, origin) }] };
-  const options = { origin, pr, config: JSON.stringify({ example: exampleEntry, other }), args: ['--preview', 'other', '1234'] };
+  const pr = { ...approvedPr, comments: [{ ...approvedPr.comments[0], body: previewComment.replace(subdomainOrigin, origin) }] };
+  const options = { origin, pr, config: JSON.stringify({ example: exampleEntry, other }), args: ['--subdomain', 'other', '1234'] };
 
   const matched = await run(t, { ...options, urls: [{ href: 'https://app.example.net/login' }] });
   const mismatched = await run(t, { ...options, urls: appItem });
@@ -152,50 +152,50 @@ test('uses only the named allowlist entry', async (t) => {
   assert.equal(mismatched.value, undefined);
 });
 
-test('does not use the preview origin without --preview', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: appItem });
+test('does not use the subdomain origin without --subdomain', async (t) => {
+  const result = await run(t, { origin: subdomainOrigin, urls: appItem });
   assert.equal(result.status, 1);
   assert.equal(result.value, undefined);
   assert.equal(result.gh, undefined);
 });
 
-test('rejects other origins in preview mode, including the app and lookalike hosts', async (t) => {
+test('rejects other origins in subdomain mode, including the app and lookalike hosts', async (t) => {
   for (const origin of ['https://app.example.com', 'https://pr-1235.example.com', 'https://pr-1234.example.com.evil.test', 'https://pr-1234-example.com', 'http://pr-1234.example.com']) {
-    const result = await run(t, { origin, urls: appItem, args: previewArgs });
+    const result = await run(t, { origin, urls: appItem, args: subdomainArgs });
     assert.equal(result.status, 1, origin);
     assert.equal(result.value, undefined, origin);
   }
 });
 
-test('rejects other paths on the approved preview origin', async (t) => {
+test('rejects other paths on the approved subdomain origin', async (t) => {
   for (const pagePath of ['/', '/login/', '/logout', '/Login']) {
-    const result = await run(t, { origin: previewOrigin, pagePath, urls: appItem, args: previewArgs });
+    const result = await run(t, { origin: subdomainOrigin, pagePath, urls: appItem, args: subdomainArgs });
     assert.equal(result.status, 1, pagePath);
     assert.equal(result.value, undefined, pagePath);
     assert.doesNotMatch(result.stderr, /追加/);
   }
 });
 
-test('rejects a preview when the item has no https app origin', async (t) => {
+test('rejects a subdomain when the item has no https app origin', async (t) => {
   for (const href of ['https://example.com/login', 'http://app.example.com/login', 'https://app.example.com.evil.test/login']) {
-    const result = await run(t, { origin: previewOrigin, urls: [{ href }], args: previewArgs });
+    const result = await run(t, { origin: subdomainOrigin, urls: [{ href }], args: subdomainArgs });
     assert.equal(result.status, 1, href);
     assert.equal(result.value, undefined, href);
   }
 });
 
-test('rejects a preview without a usable allowlist entry before calling gh or op', async (t) => {
+test('rejects a subdomain without a usable allowlist entry before calling gh or op', async (t) => {
   const cases = [
     { config: null },
     { config: '{' },
-    { config: allowlist(), args: ['--preview', 'other', '1234'] },
-    { config: allowlist(), args: ['--preview', '__proto__', '1234'] },
+    { config: allowlist(), args: ['--subdomain', 'other', '1234'] },
+    { config: allowlist(), args: ['--subdomain', '__proto__', '1234'] },
     { config: JSON.stringify({ example: { ...exampleEntry, workflow: undefined } }) },
-    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr.example.com' }) },
-    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr-{number}.example.com/{number}' }) },
+    { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr.example.com' }) },
+    { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr-{number}.example.com/{number}' }) },
     { config: allowlist({ ...exampleEntry, appOrigin: 'http://app.example.com' }) },
     { config: allowlist({ ...exampleEntry, appOrigin: 'https://*.example.com' }) },
-    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr-{number}.*.example.com' }) },
+    { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr-{number}.*.example.com' }) },
     { config: allowlist({ ...exampleEntry, loginPath: 'login' }) },
     { config: allowlist({ ...exampleEntry, loginPath: '/login?next=/' }) },
     { config: allowlist({ ...exampleEntry, loginPath: '//evil.example.test/login' }) },
@@ -204,7 +204,7 @@ test('rejects a preview without a usable allowlist entry before calling gh or op
     { config: allowlist({ ...exampleEntry, repo: 'example-org/example-app' }) },
     { config: allowlist({ ...exampleEntry, repo: 'github.example.test/example-org/example-app' }) },
   ];
-  for (const { config, args = previewArgs } of cases) {
+  for (const { config, args = subdomainArgs } of cases) {
     const result = await run(t, { config, args, urls: appItem });
     const label = JSON.stringify({ config, args });
     assert.equal(result.status, 1, label);
@@ -216,16 +216,16 @@ test('rejects a preview without a usable allowlist entry before calling gh or op
   }
 });
 
-test('rejects malformed preview arguments before calling gh', async (t) => {
+test('rejects malformed subdomain arguments before calling gh', async (t) => {
   const invalid = [
-    ['--preview'], ['--preview', 'example'], ['--preview', 'example', ''], ['--preview', 'example', '0'], ['--preview', 'example', '01234'],
-    ['--preview', 'example', '12a'], ['--preview', 'example', '-1'], ['--preview', 'example', '1.5'], ['--preview', 'example', '+1234'],
-    ['--preview', 'example', 'https://pr-1234.example.com'], ['--preview', 'example', '99999999999999999999'],
-    ['--pr', 'example', '1234'], ['--preview', 'example', '1234', 'extra'],
-    ['--preview', 'example', '1234', '--preview', 'example', '1235'],
+    ['--subdomain'], ['--subdomain', 'example'], ['--subdomain', 'example', ''], ['--subdomain', 'example', '0'], ['--subdomain', 'example', '01234'],
+    ['--subdomain', 'example', '12a'], ['--subdomain', 'example', '-1'], ['--subdomain', 'example', '1.5'], ['--subdomain', 'example', '+1234'],
+    ['--subdomain', 'example', 'https://pr-1234.example.com'], ['--subdomain', 'example', '99999999999999999999'],
+    ['--pr', 'example', '1234'], ['--subdomain', 'example', '1234', 'extra'],
+    ['--subdomain', 'example', '1234', '--subdomain', 'example', '1235'],
   ];
   for (const args of invalid) {
-    const result = await run(t, { origin: previewOrigin, urls: appItem, args });
+    const result = await run(t, { origin: subdomainOrigin, urls: appItem, args });
     assert.equal(result.status, 1, JSON.stringify(args));
     assert.equal(result.gh, undefined, JSON.stringify(args));
     assert.equal(result.value, undefined, JSON.stringify(args));
@@ -240,9 +240,9 @@ test('rejects a PR that fails any check on the GitHub data', async (t) => {
     { headRefOid: 'a'.repeat(12) },
     { headRefOid: 'b'.repeat(40) },
     { comments: [{ ...approvedPr.comments[0], author: { login: 'some-user' } }] },
-    { comments: [{ ...approvedPr.comments[0], body: `${preview}extra` }] },
-    { comments: [{ ...approvedPr.comments[0], body: preview.replace('1234', '1235') }] },
-    { comments: [{ ...approvedPr.comments[0], body: preview.replaceAll(sha, 'c'.repeat(40)) }] },
+    { comments: [{ ...approvedPr.comments[0], body: `${previewComment}extra` }] },
+    { comments: [{ ...approvedPr.comments[0], body: previewComment.replace('1234', '1235') }] },
+    { comments: [{ ...approvedPr.comments[0], body: previewComment.replaceAll(sha, 'c'.repeat(40)) }] },
     { comments: [] },
     { statusCheckRollup: [{ ...check, conclusion: 'FAILURE' }] },
     { statusCheckRollup: [{ ...check, status: 'IN_PROGRESS', conclusion: null }] },
@@ -250,14 +250,14 @@ test('rejects a PR that fails any check on the GitHub data', async (t) => {
     { statusCheckRollup: [] },
   ];
   for (const override of rejected) {
-    const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs, pr: { ...approvedPr, ...override } });
+    const result = await run(t, { origin: subdomainOrigin, urls: appItem, args: subdomainArgs, pr: { ...approvedPr, ...override } });
     assert.equal(result.status, 1, JSON.stringify(override));
     assert.equal(result.value, undefined, JSON.stringify(override));
   }
 });
 
 test('rejects when gh fails and hides its output', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs, env: { GH_FAIL: '1' } });
+  const result = await run(t, { origin: subdomainOrigin, urls: appItem, args: subdomainArgs, env: { GH_FAIL: '1' } });
   assert.equal(result.status, 1);
   assert.equal(result.value, undefined);
   assert.equal(`${result.stdout}${result.stderr}`.includes('gh secret'), false);
