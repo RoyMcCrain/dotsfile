@@ -57,7 +57,7 @@ disable-model-invocation: false
 5. 章を書く     explainer の writing.md の型。章の冒頭に所要時間とゴール、末尾に理解度チェック
 6. 検証         bash <explainer-skill>/scripts/run.sh book <book-dir> [--write]
 7. 読ませる     first-reader で、少なくとも 01-quickstart と演習の章を、ペルソナ本人に読ませる（explainer の手順 8）
-8. 渡す         検証済みの目次 HTML を explainer の cmux preview 手順で開き、各章の 1 行要約と未検証の点を明記
+8. 渡す         検証済みの目次 HTML を利用できる場合は explainer のプレビュー手順で開き、各章の 1 行要約と未検証の点を明記
 ```
 
 ### 2. 学習目標
@@ -123,7 +123,7 @@ wrapper が `EXPLAINER_RUNTIME` とブラウザーキャッシュを設定しま
 
 ### 8. 渡す
 
-通常の book 検証・ビルドで README と全章を検証した `dist/index.html`（目次）を開き、各章の 1 行要約と未検証の点を添える。表示方法、cmux の workspace / browser surface の選択、表示確認、失敗時の fallback は [`explainer` の「9. 渡す」](../explainer/SKILL.md#9-渡す) に従う。HTML を作り直す場合は目次と全章を順序どおり build に渡し、目次だけの再ビルドで章ナビを失わせない。
+通常の book 検証・ビルドで README と全章を検証した `dist/index.html`（目次）を、利用できる場合は explainer のプレビュー手順で開き、各章の 1 行要約と未検証の点を添える。表示方法、表示確認、失敗時の対応は [`explainer` の「9. 渡す」](../explainer/SKILL.md#9-渡す) に従う。HTML を作り直す場合は目次と全章を順序どおり build に渡し、目次だけの再ビルドで章ナビを失わせない。
 
 ## やってはいけないこと
 

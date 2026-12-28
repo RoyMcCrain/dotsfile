@@ -930,7 +930,7 @@ EOF
 		($extensions | index("extensions/*.ts") != null) and
 		(["auto-continue-after-compact.ts", "local-openai.ts", "openrouter-balance.ts", "save-compaction-log.ts"] |
 			all(. as $name | $extensions | index("-extensions/" + $name) != null)) and
-		(["codex-usage.ts", "cmux-session-name.ts", "repo-memory-local.ts", "workspace-cd.ts"] |
+		(["codex-usage.ts", "repo-memory-local.ts", "workspace-cd.ts"] |
 			all(. as $name | $extensions | index("-extensions/" + $name) == null))
 	' "$real_settings"
 	[ "$status" -eq 0 ]

@@ -1,6 +1,6 @@
 ---
 name: terminal-browser
-description: Rexのペインでブラウザーを開き、操作・読み取り・デバッグするときに使う。localhostのUI確認、クリックや入力、スクリーンショット、consoleと通信の調査、1Passwordを使ったログインに対応する。REX_BLOCKがある環境が対象で、cmux内ではcmux-browserを使う。Web調査やPlaywright E2Eテストには使わない。
+description: Rexのペインでブラウザーを開き、操作・読み取り・デバッグするときに使う。localhostのUI確認、クリックや入力、スクリーンショット、consoleと通信の調査、1Passwordを使ったログインに対応する。REX_BLOCKがある環境で使う。Web調査やPlaywright E2Eテストには使わない。
 ---
 
 # Rexのペインでブラウザーを操作する

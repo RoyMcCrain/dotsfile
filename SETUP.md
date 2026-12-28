@@ -112,6 +112,20 @@ Bun に実行時サンドボックスはない。テストランナーは隔離�
 
 `devbox global run setup-mutsh`で[mutsh](https://github.com/t4k44/mutsh)を`~/.cargo/bin`にインストールする。Rustのstableツールチェーンがなければ、自動でインストールされる。
 
+## macOSではHomebrewをcaskに限定する
+
+Homebrewで個別に入れるときは`brew install --cask <名前>`を使う。一括で入れるときは、caskと必要なtapだけを記載した`brew/Brewfile`を使う。
+
+```bash
+brew bundle install --file=brew/Brewfile
+```
+
+formulaが必要なツールはDevboxで管理する。`1password-cli`など、caskで配布されるCLIは利用できる。
+
+`setup.sh`を実行すると、`brew/brew.env`へのリンクが`~/.homebrew/brew.env`に作られる。`XDG_CONFIG_HOME`または`HOMEBREW_XDG_CONFIG_HOME`が設定されている場合は、先に挙げた変数を優先し、その配下の`homebrew/brew.env`が使われる。既存の通常ファイルはバックアップされる。
+
+`HOMEBREW_FORBIDDEN_TAPS=homebrew/core`で公式formulaのインストールを禁止し、`HOMEBREW_DISABLE_LOAD_FORMULA=1`で外部tapなどのRuby製formulaの読み込みを止める。formulaに依存するcaskもインストールできない。既存のformulaは削除されない。`--dry-run`では禁止判定の前にインストール計画が表示される場合がある。
+
 ## Antigravity CLI (agy)
 
 旧 Gemini CLI の後継。devbox/nixpkgsには無く Homebrew cask で配布されるため別途インストールする：

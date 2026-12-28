@@ -17,8 +17,6 @@ cask "claude"
 cask "cleanshot"
 # Clipboard extension app
 cask "clipy"
-# Ghostty-based terminal with vertical tabs and notifications for AI coding agents
-cask "cmux"
 # Write, edit, and chat about your code with AI
 cask "cursor"
 # Collaborative team software
