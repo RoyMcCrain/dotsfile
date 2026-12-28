@@ -59,6 +59,8 @@ Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で
 
 [terminal-browser](https://github.com/zenbu-labs/terminal-browser)は、Rexのペインで開くブラウザーである。nixpkgsにないため、上記の flake で公式バイナリをインストールする。macOS専用で、Linuxでは空のパッケージになる。更新にも`update_runtimes.sh`を使う。
 
+パスキーでのログインなど、terminal-browserでできない操作には、[mac-browser](skills/mac-browser/SKILL.md)の手順で実物のChromeを使う。
+
 Rex Serverの再起動後にタブを復元する規則は`rex/init.lua`、エージェント向けの操作手順と1Password連携は`skills/terminal-browser/`にある。複数の1Passwordアカウントを使う端末では、`~/.config/fish/conf.d/1password-environments.fish`に`TERMINAL_BROWSER_OP_ACCOUNT`を設定する。
 
 ### pnpm / gopls
