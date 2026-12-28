@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { appendFile, chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const STATE_ROOT = join(homedir(), ".local", "state", "pi-repo-memory");
 const MAX_MEMORY_BYTES = 24 * 1024;
@@ -53,6 +53,19 @@ const findRepoRoot = (start: string) => {
     }
   });
   return repoRoot;
+};
+
+// In an added jj workspace, .jj/repo is a file holding the path to the main workspace's .jj/repo.
+// Sharing the main workspace's memory keeps notes after the workspace is removed.
+const findMemoryRoot = async (start: string) => {
+  const repoRoot = findRepoRoot(start);
+  const jjDir = join(repoRoot, ".jj");
+  try {
+    const mainRepo = (await readFile(join(jjDir, "repo"), "utf8")).trim();
+    return resolve(jjDir, mainRepo, "../..");
+  } catch {
+    return repoRoot;
+  }
 };
 
 const safeRepoName = (repoRoot: string) => {
@@ -184,8 +197,7 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
   let indexSnapshot = "";
 
   pi.on("session_start", async (_event, ctx) => {
-    const repoRoot = findRepoRoot(ctx.cwd);
-    memoryPath = memoryFilePathFor(repoRoot);
+    memoryPath = memoryFilePathFor(await findMemoryRoot(ctx.cwd));
     const text = await readMemoryText(memoryPath);
     indexSnapshot = buildMemoryIndex(text);
   });
@@ -354,13 +366,18 @@ export default function repoMemoryLocal(pi: ExtensionAPI) {
     rawContent: string,
     curated: string,
   ) => {
-    await mkdir(join(memoryPath, ".."), { recursive: true });
-    await writeFile(`${memoryPath}.bak`, rawContent, { encoding: "utf8", mode: 0o600 });
-    const curatedText = curated.endsWith("\n") ? curated : `${curated}\n`;
+    // Sessions in other workspaces share this file and may write while the model runs.
+    const current = await readFile(memoryPath, "utf8");
+    if (!current.startsWith(rawContent)) {
+      throw new Error("memory was rewritten by another session; run the review again");
+    }
+    const addedNotes = current.slice(rawContent.length);
+    await writeFile(`${memoryPath}.bak`, current, { encoding: "utf8", mode: 0o600 });
+    const curatedText = `${curated.trimEnd()}\n${addedNotes}`;
     await writeFile(memoryPath, curatedText, { encoding: "utf8", mode: 0o600 });
     await chmod(memoryPath, 0o600).catch(() => {});
     // Reflect the consolidated memory in the current session's injected index.
-    indexSnapshot = buildMemoryIndex(curated);
+    indexSnapshot = buildMemoryIndex(curatedText);
     try {
       await unlink(`${memoryPath}.bak`);
     } catch (error) {

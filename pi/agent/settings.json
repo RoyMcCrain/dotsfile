@@ -33,7 +33,8 @@
     "npm:pi-muse-provider"
   ],
   "prompts": [
-    "~/.agents/skills/explainer/prompts"
+    "~/.agents/skills/explainer/prompts",
+    "~/.agents/skills/jj-workspace/prompts"
   ],
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-muse-provider\",\"scope\":\"user\"}": "0.1.3"

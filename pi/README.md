@@ -48,6 +48,16 @@ human review; `/explain <target/focus>` narrows its scope. Pi and Claude share
 `prompts` entry in `pi/agent/settings.json`. Run `/reload` after changing the
 prompt or settings so Pi picks up the edits. This command does not run a review.
 
+## `/finish` prompt
+
+`/finish` ends the current task: it saves what was learned to repo memory,
+consolidates the memory, removes the current jj workspace, and closes the Rex
+session with all its tabs. It stops and asks before removing anything if there are
+unpushed changes, ignored files that cannot be regenerated, or work running in
+another pane. In the default workspace it only updates memory and closes the
+session. The prompt is `skills/jj-workspace/prompts/finish.md` and is Pi-only,
+because it uses the repo memory tools.
+
 ## Shift+Enter (WSL / Windows Terminal)
 
 Mac Ghostty sends Kitty keyboard protocol for `Shift+Enter`, so pi inserts a
@@ -551,7 +561,8 @@ Command errors surface via Pi's extension error UI.
 
 `repo-memory-local.ts` stores durable, repo-specific notes **outside** the repo
 (`~/.local/state/pi-repo-memory/<repo>-<hash>/memory.md`, `chmod 600`, never
-versioned). A small index with topic names and note counts is injected at
+versioned). Added jj workspaces share the main workspace's memory, so notes survive
+workspace removal. A small index with topic names and note counts is injected at
 `session_start`, so the agent can recall only the relevant topics.
 
 - `recall_memory` — read saved notes. `query` takes space-separated topic names or

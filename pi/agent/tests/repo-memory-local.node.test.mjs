@@ -65,7 +65,7 @@ const loadExtension = async (homeDir, hooks = {}) => {
       unlink,
     },
     "node:os": { homedir: () => homeDir },
-    "node:path": { basename, join },
+    "node:path": { basename, join, resolve },
     typebox: { Type },
   };
 
@@ -716,4 +716,76 @@ test("topic lists stay small and keep the index header", async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   assert.match(await pi.indexPrompt(), /## Repo memory \(on-demand\)\n500 notes saved/);
   assert.ok(Buffer.byteLength(await recall(pi, { query: "kubernetes" }), "utf8") <= 1024);
+});
+
+test("jj workspace shares memory with the main workspace", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pi-repo-memory-ws-"));
+  try {
+    const homeDir = join(root, "home");
+    const mainDir = join(root, "main");
+    const workspaceDir = join(root, "main-task");
+    await mkdir(join(mainDir, ".jj", "repo"), { recursive: true });
+    await mkdir(join(workspaceDir, ".jj"), { recursive: true });
+    await writeFile(join(workspaceDir, ".jj", "repo"), "../../main/.jj/repo");
+
+    const workspace = wirePi(await loadExtension(homeDir), workspaceDir);
+    await workspace.sessionStart();
+    await workspace.tools.get("remember").execute(
+      "id",
+      { note: "learned in workspace" },
+      undefined,
+      undefined,
+      baseCtx(),
+    );
+
+    const main = wirePi(await loadExtension(homeDir), mainDir);
+    await main.sessionStart();
+    const recalled = await main.tools.get("recall_memory").execute("id", {});
+    assert.match(recalled.content[0].text, /learned in workspace/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("review_memory keeps notes another session adds during consolidation", async (t) => {
+  let memoryFile = "";
+  const { root, memoryPath, pi, ctx } = await setup({
+    memory: "- first note\n",
+    hooks: {
+      complete: async () => {
+        await realFsPromises.appendFile(memoryFile, "- added meanwhile\n");
+        return defaultComplete();
+      },
+    },
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  memoryFile = memoryPath;
+
+  await review(pi, ctx());
+
+  assert.equal(
+    await readFile(memoryPath, "utf8"),
+    `${defaultCurated}- added meanwhile\n`,
+  );
+});
+
+test("review_memory leaves memory unchanged when another session rewrote it", async (t) => {
+  let memoryFile = "";
+  const rewritten = "## general\n- rewritten elsewhere\n";
+  const { root, memoryPath, pi, ctx } = await setup({
+    memory: "- first note\n",
+    hooks: {
+      complete: async () => {
+        await writeFile(memoryFile, rewritten);
+        return defaultComplete();
+      },
+    },
+  });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  memoryFile = memoryPath;
+
+  const result = await review(pi, ctx());
+
+  assert.equal(await readFile(memoryPath, "utf8"), rewritten);
+  assert.match(result.content[0].text, /Failed to apply/);
 });
