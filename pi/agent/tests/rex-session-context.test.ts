@@ -3,7 +3,7 @@ import { assertEquals } from "./assert.ts";
 import rexSessionContext from "../extensions/rex-session-context.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
-type Exec = () => Promise<{ code: number; stdout: string }>;
+type Exec = (command: string, args: string[]) => Promise<{ code: number; stdout: string }>;
 interface Tool {
   execute: (
     id: string,
@@ -15,24 +15,33 @@ interface Tool {
 }
 
 const originalBlock = process.env.REX_BLOCK;
-const guide: Exec = async () => ({ code: 0, stdout: "Rex guide.\n" });
+const originalTaskTabs = process.env.PI_REX_TASK_TABS;
+const guide: Exec = async (_command, args) => {
+  if (args[0] === "whoami") return { code: 0, stdout: '{"window_id":"w1"}' };
+  return { code: 0, stdout: "Rex guide.\n" };
+};
 
 beforeEach(() => {
   process.env.REX_BLOCK = "block:test";
+  delete process.env.PI_REX_TASK_TABS;
 });
 
 afterEach(() => {
-  if (originalBlock === undefined) {
-    delete process.env.REX_BLOCK;
-    return;
-  }
-  process.env.REX_BLOCK = originalBlock;
+  if (originalBlock === undefined) delete process.env.REX_BLOCK;
+  else process.env.REX_BLOCK = originalBlock;
+  if (originalTaskTabs === undefined) delete process.env.PI_REX_TASK_TABS;
+  else process.env.PI_REX_TASK_TABS = originalTaskTabs;
 });
 
-const createPi = (exec = guide) => {
+const createPi = (exec = guide, initialWindowLabel = "Window 12345678") => {
   const handlers = new Map<string, Handler>();
   const entries: unknown[] = [];
   const labels: unknown[] = [];
+  const tabLabels: unknown[] = [];
+  const targets = new Set<string | undefined>();
+  let windowLabel = initialWindowLabel;
+  let failWindowRename = false;
+  let failWindowList = false;
   const state: { name?: string; tool?: Tool } = {};
   const ctx = { mode: "tui", sessionManager: { getEntries: () => entries } };
   const emit = (name: string, event: object) => handlers.get(name)?.(event, ctx);
@@ -50,17 +59,147 @@ const createPi = (exec = guide) => {
         entries.push({ type: "custom", customType, data }),
       getSessionName: () => state.name,
       setSessionName: setName,
-      exec: (_command: string, args: string[]) => {
-        if (args[1] === "rename") labels.push(args.at(-1));
-        return exec();
+      exec: (command: string, args: string[]) => {
+        if (command !== "rex") return Promise.resolve({ code: 1, stdout: "" });
+        if (args[0] === "session" && args[1] === "rename") labels.push(args.at(-1));
+        if (args[0] === "window" && args[1] === "rename") {
+          targets.add(args.at(-2));
+          if (failWindowRename) return Promise.resolve({ code: 1, stdout: "" });
+          tabLabels.push(args.at(-1));
+          windowLabel = args.at(-1) ?? "";
+          return Promise.resolve({ code: 0, stdout: "" });
+        }
+        if (args[0] === "window" && args[1] === "ls") {
+          if (failWindowList) return Promise.resolve({ code: 1, stdout: "" });
+          return Promise.resolve({ code: 0, stdout: JSON.stringify({ windows: [{ window_id: "other", label: "Other tab" }, { window_id: "w1", label: windowLabel }] }) });
+        }
+        return exec(command, args);
       },
     } as never);
   const start = (reason = "startup") => emit("session_start", { reason });
+  const manualRename = (label: string) => {
+    windowLabel = label;
+  };
+  const failRename = (fail: boolean) => {
+    failWindowRename = fail;
+  };
+  const failList = (fail: boolean) => {
+    failWindowList = fail;
+  };
   const setTitle = (title: string) =>
     state.tool?.execute("id", { title }, undefined, undefined, ctx);
   load();
-  return { ctx, emit, labels, load, setName, setTitle, start, state };
+  return { ctx, emit, labels, tabLabels, targets, load, manualRename, failRename, failList, setName, setTitle, start, state };
 };
+
+test("enables Rex progress tabs and renames the owner tab while work runs", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("agent_start", {});
+  assertEquals(process.env.PI_REX_TASK_TABS, "1");
+  assertEquals(pi.tabLabels.at(-1), "作業中");
+  await pi.emit("tool_result", {
+    toolName: "timeline_tasks",
+    input: { tasks: [{ id: "x", title: "予約APIを修正", status: "in_progress" }] },
+  });
+  assertEquals(pi.tabLabels.at(-1), "予約APIを修正");
+  await pi.emit("agent_settled", {});
+  assertEquals(pi.tabLabels.at(-1), "待機中");
+  await pi.emit("session_shutdown", {});
+  assertEquals(pi.tabLabels.at(-1), "");
+  assertEquals([...pi.targets], ["w1"]);
+  assertEquals(process.env.PI_REX_TASK_TABS, undefined);
+});
+
+test("task-tab opt-out keeps main progress but does not enable separate task tabs", async () => {
+  process.env.PI_REX_TASK_TABS = "0";
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("agent_start", {});
+  assertEquals(process.env.PI_REX_TASK_TABS, "0");
+  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+  await pi.emit("session_shutdown", {});
+  assertEquals(process.env.PI_REX_TASK_TABS, "0");
+});
+
+test("does not restore a tab after the user renames it during the session", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("agent_start", {});
+  pi.manualRename("手動の名前");
+  await pi.emit("session_shutdown", {});
+  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+});
+
+test("retries transient Rex tab failures on the next event", async () => {
+  const pi = createPi();
+  await pi.start();
+  pi.failRename(true);
+  await pi.emit("agent_start", {});
+  assertEquals(pi.tabLabels, ["待機中"]);
+  pi.failRename(false);
+  pi.failList(true);
+  await pi.emit("agent_start", {});
+  assertEquals(pi.tabLabels, ["待機中"]);
+  pi.failList(false);
+  await pi.emit("agent_start", {});
+  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+});
+
+test("does not restore a manually renamed tab after the user picks its former auto label", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("agent_start", {});
+  pi.manualRename("手動の名前");
+  await pi.emit("agent_settled", {});
+  pi.manualRename("作業中");
+  await pi.emit("session_shutdown", {});
+  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+});
+
+test("restores a custom original tab label and the task-tab environment after shutdown", async () => {
+  process.env.PI_REX_TASK_TABS = "custom";
+  const pi = createPi(guide, "Release tab");
+  await pi.start();
+  await pi.emit("agent_start", {});
+  await pi.emit("session_shutdown", {});
+  assertEquals(process.env.PI_REX_TASK_TABS, "custom");
+  assertEquals(pi.tabLabels.at(-1), "Release tab");
+});
+
+test("ignores empty titles and sanitizes Japanese task titles", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.setTitle(" \u001b[31m \n ");
+  assertEquals(pi.state.name, undefined);
+  await pi.setTitle("API\u001b[31m｜予約\n修正");
+  assertEquals(pi.state.name, "API｜予約 修正");
+});
+
+test("ignores unrelated, errored, and note-only timeline results", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("agent_start", {});
+  await pi.emit("tool_result", {
+    toolName: "timeline_tasks",
+    input: { tasks: [{ id: "t", title: "テストを実行中", status: "in_progress" }] },
+  });
+  const before = [...pi.tabLabels];
+  const ignoredTasks = [{ id: "other", title: "別の作業中", status: "in_progress" }];
+  await pi.emit("tool_result", { toolName: "other", input: { tasks: ignoredTasks } });
+  await pi.emit("tool_result", { toolName: "timeline_tasks", isError: true, input: { tasks: ignoredTasks } });
+  await pi.emit("tool_result", { toolName: "timeline_tasks", input: { note: "still working" } });
+  assertEquals(pi.tabLabels, before);
+});
+
+test("shows blocked and interrupted progress states", async () => {
+  const pi = createPi();
+  await pi.start();
+  await pi.emit("tool_result", { toolName: "timeline_tasks", input: { tasks: [{ id: "x", title: "wait", status: "blocked" }] } });
+  assertEquals(pi.tabLabels.at(-1), "保留中");
+  await pi.emit("agent_settled", { aborted: true });
+  assertEquals(pi.tabLabels.at(-1), "中断");
+});
 
 test("adds the Rex guide to the system prompt inside Rex", async () => {
   const pi = createPi();
@@ -132,5 +271,7 @@ test("keeps working when rex is unavailable", async () => {
   const pi = createPi(() => Promise.reject(new Error("ENOENT")));
   await pi.start();
   await pi.setTitle("fix-login");
+  await pi.emit("agent_start", {});
   assertEquals(pi.state.name, "fix-login");
+  assertEquals(pi.tabLabels, []);
 });
