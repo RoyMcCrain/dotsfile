@@ -27,7 +27,7 @@
     "-extensions/openrouter-balance.ts",
     "-extensions/save-compaction-log.ts"
   ],
-  "lastChangelogVersion": "1.11.0",
+  "lastChangelogVersion": "1.12.0",
   "packages": [
     "https://github.com/earendil-works/pi-claude-code@53f46bb5f05ac97c01f077b5bc7b6bb765ce415f",
     "npm:pi-muse-provider"

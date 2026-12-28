@@ -42,6 +42,8 @@ const createPi = (exec = guide, initialWindowLabel = "Window 12345678") => {
   let windowLabel = initialWindowLabel;
   let failWindowRename = false;
   let failWindowList = false;
+  let holdWindowRename = false;
+  let releaseWindowRename: (() => void) | undefined;
   const state: { name?: string; tool?: Tool } = {};
   const ctx = { mode: "tui", sessionManager: { getEntries: () => entries } };
   const emit = (name: string, event: object) => handlers.get(name)?.(event, ctx);
@@ -65,6 +67,16 @@ const createPi = (exec = guide, initialWindowLabel = "Window 12345678") => {
         if (args[0] === "window" && args[1] === "rename") {
           targets.add(args.at(-2));
           if (failWindowRename) return Promise.resolve({ code: 1, stdout: "" });
+          if (holdWindowRename) {
+            holdWindowRename = false;
+            return new Promise((resolve) => {
+              releaseWindowRename = () => {
+                tabLabels.push(args.at(-1));
+                windowLabel = args.at(-1) ?? "";
+                resolve({ code: 0, stdout: "" });
+              };
+            });
+          }
           tabLabels.push(args.at(-1));
           windowLabel = args.at(-1) ?? "";
           return Promise.resolve({ code: 0, stdout: "" });
@@ -86,10 +98,17 @@ const createPi = (exec = guide, initialWindowLabel = "Window 12345678") => {
   const failList = (fail: boolean) => {
     failWindowList = fail;
   };
+  const holdRename = () => {
+    holdWindowRename = true;
+  };
+  const releaseRename = () => releaseWindowRename?.();
+  const waitForRename = async () => {
+    while (!releaseWindowRename) await Promise.resolve();
+  };
   const setTitle = (title: string) =>
     state.tool?.execute("id", { title }, undefined, undefined, ctx);
   load();
-  return { ctx, emit, labels, tabLabels, targets, load, manualRename, failRename, failList, setName, setTitle, start, state };
+  return { ctx, emit, labels, tabLabels, targets, load, manualRename, failRename, failList, holdRename, releaseRename, waitForRename, setName, setTitle, start, state };
 };
 
 test("enables Rex progress tabs and renames the owner tab while work runs", async () => {
@@ -97,14 +116,14 @@ test("enables Rex progress tabs and renames the owner tab while work runs", asyn
   await pi.start();
   await pi.emit("agent_start", {});
   assertEquals(process.env.PI_REX_TASK_TABS, "1");
-  assertEquals(pi.tabLabels.at(-1), "作業中");
+  assertEquals(pi.tabLabels.at(-1), "🟢 作業中");
   await pi.emit("tool_result", {
     toolName: "timeline_tasks",
     input: { tasks: [{ id: "x", title: "予約APIを修正", status: "in_progress" }] },
   });
-  assertEquals(pi.tabLabels.at(-1), "予約APIを修正");
+  assertEquals(pi.tabLabels.at(-1), "🟢 予約APIを修正");
   await pi.emit("agent_settled", {});
-  assertEquals(pi.tabLabels.at(-1), "待機中");
+  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中");
   await pi.emit("session_shutdown", {});
   assertEquals(pi.tabLabels.at(-1), "");
   assertEquals([...pi.targets], ["w1"]);
@@ -117,7 +136,7 @@ test("task-tab opt-out keeps main progress but does not enable separate task tab
   await pi.start();
   await pi.emit("agent_start", {});
   assertEquals(process.env.PI_REX_TASK_TABS, "0");
-  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
   await pi.emit("session_shutdown", {});
   assertEquals(process.env.PI_REX_TASK_TABS, "0");
 });
@@ -128,7 +147,7 @@ test("does not restore a tab after the user renames it during the session", asyn
   await pi.emit("agent_start", {});
   pi.manualRename("手動の名前");
   await pi.emit("session_shutdown", {});
-  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
 });
 
 test("retries transient Rex tab failures on the next event", async () => {
@@ -136,14 +155,14 @@ test("retries transient Rex tab failures on the next event", async () => {
   await pi.start();
   pi.failRename(true);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["待機中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中"]);
   pi.failRename(false);
   pi.failList(true);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["待機中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中"]);
   pi.failList(false);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
 });
 
 test("does not restore a manually renamed tab after the user picks its former auto label", async () => {
@@ -152,9 +171,9 @@ test("does not restore a manually renamed tab after the user picks its former au
   await pi.emit("agent_start", {});
   pi.manualRename("手動の名前");
   await pi.emit("agent_settled", {});
-  pi.manualRename("作業中");
+  pi.manualRename("🟢 作業中");
   await pi.emit("session_shutdown", {});
-  assertEquals(pi.tabLabels, ["待機中", "作業中"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
 });
 
 test("restores a custom original tab label and the task-tab environment after shutdown", async () => {
@@ -196,9 +215,9 @@ test("shows blocked and interrupted progress states", async () => {
   const pi = createPi();
   await pi.start();
   await pi.emit("tool_result", { toolName: "timeline_tasks", input: { tasks: [{ id: "x", title: "wait", status: "blocked" }] } });
-  assertEquals(pi.tabLabels.at(-1), "保留中");
+  assertEquals(pi.tabLabels.at(-1), "🟡 保留中");
   await pi.emit("agent_settled", { aborted: true });
-  assertEquals(pi.tabLabels.at(-1), "中断");
+  assertEquals(pi.tabLabels.at(-1), "🔴 中断");
 });
 
 test("adds the Rex guide to the system prompt inside Rex", async () => {
@@ -208,6 +227,18 @@ test("adds the Rex guide to the system prompt inside Rex", async () => {
   const { systemPrompt } = result as { systemPrompt: string };
   assertEquals(systemPrompt.startsWith("base\n\nRex guide.\n\n"), true);
   assertEquals(systemPrompt.includes("set_session_title"), true);
+});
+
+test("removes only the false setup notice from the Rex guide", async () => {
+  const notice = "The Rex setup for this agent is out of date. Suggest running `rex skill setup`\nto update it.";
+  const pi = createPi(async (command, args) =>
+    args[0] === "__internal"
+      ? { code: 0, stdout: `Before.\n\n${notice}\n\nAfter.\n` }
+      : guide(command, args),
+  );
+  await pi.start();
+  const { systemPrompt } = await pi.emit("before_agent_start", { systemPrompt: "base" }) as { systemPrompt: string };
+  assertEquals(systemPrompt.startsWith("base\n\nBefore.\n\nAfter.\n\n## Session title"), true);
 });
 
 test("updates the Pi name and Rex label every time the task changes", async () => {
@@ -242,10 +273,71 @@ test("still updates an automatic name after Pi restarts", async () => {
 test("shows the name of a session opened with /resume or pi --continue", async () => {
   for (const reason of ["resume", "startup"]) {
     const pi = createPi();
-    pi.state.name = "old-task";
+    pi.state.name = "repo｜old-task";
     await pi.start(reason);
-    assertEquals(pi.labels, ["old-task"]);
+    assertEquals(pi.labels, ["repo"]);
+    assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
   }
+});
+
+test("splits session and tab labels and keeps the task on status changes", async () => {
+  const pi = createPi();
+  pi.state.name = " repo ｜ 予約APIの修正 ";
+  await pi.start();
+  assertEquals(pi.labels, ["repo"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中｜予約APIの修正"]);
+  await pi.emit("agent_start", {});
+  assertEquals(pi.tabLabels.at(-1), "🟢 作業中｜予約APIの修正");
+  await pi.emit("agent_settled", { aborted: true });
+  assertEquals(pi.tabLabels.at(-1), "🔴 中断｜予約APIの修正");
+});
+
+test("refreshes the current status tab when the name changes", async () => {
+  const pi = createPi();
+  pi.state.name = "repo｜old-task";
+  await pi.start();
+  await pi.emit("agent_start", {});
+  await pi.setName("repo｜new-task");
+  assertEquals(pi.labels.at(-1), "repo");
+  assertEquals(pi.tabLabels.at(-1), "🟢 作業中｜new-task");
+});
+
+test("clears a previous task on a nameless session start", async () => {
+  const pi = createPi();
+  pi.state.name = "repo｜old-task";
+  await pi.start();
+  pi.state.name = undefined;
+  await pi.start("resume");
+  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中");
+});
+
+test("uses the full name when either split part is empty or no separator exists", async () => {
+  const pi = createPi();
+  pi.state.name = "  old-task  ";
+  await pi.start();
+  assertEquals(pi.labels, ["old-task"]);
+  assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
+  await pi.setName("repo｜ ");
+  assertEquals(pi.labels.at(-1), "repo");
+  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中｜repo｜");
+});
+
+test("serializes overlapping name and timeline updates without freezing later tabs", async () => {
+  const pi = createPi();
+  pi.state.name = "repo｜old";
+  await pi.start();
+  pi.holdRename();
+  const nameChange = pi.setName("repo｜new");
+  await pi.waitForRename();
+  const timeline = pi.emit("tool_result", {
+    toolName: "timeline_tasks",
+    input: { tasks: [{ id: "x", title: "現在の作業", status: "in_progress" }] },
+  });
+  pi.releaseRename();
+  await Promise.all([nameChange, timeline]);
+  await pi.emit("agent_settled", {});
+  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中｜new");
+  assertEquals(pi.tabLabels.includes("🟢 現在の作業"), true);
 });
 
 test("does nothing outside Rex", async () => {

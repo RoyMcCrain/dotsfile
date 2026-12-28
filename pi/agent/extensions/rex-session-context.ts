@@ -13,6 +13,9 @@ CRM｜予約APIの修正. Do not include status, jj suffixes, or private text. D
 change the title for progress on the same task or mention it in your reply.
 The active timeline_tasks title appears on the tab. Keep it short, public, and in Japanese.`;
 
+// Rex reports a current setup as outdated whenever session naming is turned off by flag.
+const SETUP_NOTICE = /\n*The Rex setup for this agent is out of date\.\s+Suggest running `rex skill setup`\s+to\s+update\s+it\./;
+
 const isRexTerminal = (ctx: ExtensionContext) =>
   Boolean(process.env.REX_BLOCK) && ctx.mode === "tui";
 
@@ -30,6 +33,23 @@ export default function rexSessionContext(pi: ExtensionAPI) {
   let originalWindowLabel: string | undefined;
   let lastWindowLabel: string | undefined;
   let windowRenamedByUser = false;
+  let currentStatus = "⚪ 待機中";
+  let activeTitle: string | undefined;
+  let renameQueue = Promise.resolve();
+  let sessionName: string | undefined;
+
+  const splitName = (name: string) => {
+    const separator = name.indexOf("｜");
+    if (separator < 0) return { repo: name.trim(), task: name.trim() };
+    const repo = name.slice(0, separator).trim();
+    const task = name.slice(separator + 1).trim();
+    return { repo: repo || name.trim(), task: task || name.trim() };
+  };
+  const tabLabel = () => {
+    if (activeTitle) return `🟢 ${activeTitle}`;
+    if (!sessionName) return currentStatus;
+    return `${currentStatus}｜${splitName(sessionName).task}`;
+  };
 
   const runRex = async (args: string[], timeout = 5000) => {
     try {
@@ -51,18 +71,21 @@ export default function rexSessionContext(pi: ExtensionAPI) {
       return undefined;
     }
   };
-  const renameTab = async (label: string) => {
-    if (!ownedWindow || windowRenamedByUser || label === lastWindowLabel) return;
-    if (lastWindowLabel) {
-      const currentLabel = await readWindowLabel(ownedWindow);
-      if (currentLabel === undefined) return;
-      if (currentLabel !== lastWindowLabel) {
-        windowRenamedByUser = true;
-        return;
+  const renameTab = (label: string) => {
+    renameQueue = renameQueue.then(async () => {
+      if (!ownedWindow || windowRenamedByUser || label === lastWindowLabel) return;
+      if (lastWindowLabel) {
+        const currentLabel = await readWindowLabel(ownedWindow);
+        if (currentLabel === undefined) return;
+        if (currentLabel !== lastWindowLabel) {
+          windowRenamedByUser = true;
+          return;
+        }
       }
-    }
-    const result = await runRex(["window", "rename", "--", ownedWindow, label], 1000);
-    if (result !== undefined) lastWindowLabel = label;
+      const result = await runRex(["window", "rename", "--", ownedWindow, label], 1000);
+      if (result !== undefined) lastWindowLabel = label;
+    });
+    return renameQueue;
   };
   const rememberWindow = async () => {
     const identity = await runRex(["whoami", "--json"], 1000);
@@ -109,11 +132,13 @@ export default function rexSessionContext(pi: ExtensionAPI) {
     priorTaskTabs = process.env.PI_REX_TASK_TABS;
     windowRenamedByUser = false;
     if (process.env.PI_REX_TASK_TABS !== "0") process.env.PI_REX_TASK_TABS = "1";
+    currentStatus = "⚪ 待機中";
+    activeTitle = undefined;
+    sessionName = pi.getSessionName();
     await rememberWindow();
-    await renameTab("待機中");
+    await renameTab(tabLabel());
     registerTitleTool();
-    const name = pi.getSessionName();
-    if (name) await renameRex(name);
+    if (sessionName) await renameRex(splitName(sessionName).repo);
     const rexGuide = await runRex([
       "__internal",
       "session-start",
@@ -121,15 +146,20 @@ export default function rexSessionContext(pi: ExtensionAPI) {
       "pi",
       "--feature-session-naming=false",
     ]);
-    guide = `${rexGuide ?? ""}\n\n${TITLE_GUIDE}`.trim();
+    guide = `${rexGuide?.replace(SETUP_NOTICE, "") ?? ""}\n\n${TITLE_GUIDE}`.trim();
   });
 
   pi.on("session_info_changed", async (event, ctx) => {
-    if (!event.name || !isRexTerminal(ctx)) return;
-    await renameRex(event.name);
+    if (!isRexTerminal(ctx)) return;
+    sessionName = typeof event.name === "string" ? event.name : undefined;
+    if (sessionName) await renameRex(splitName(sessionName).repo);
+    await renameTab(tabLabel());
   });
   pi.on("agent_start", async (_event, ctx) => {
-    if (isRexTerminal(ctx)) await renameTab("作業中");
+    if (!isRexTerminal(ctx)) return;
+    currentStatus = "🟢 作業中";
+    activeTitle = undefined;
+    await renameTab(tabLabel());
   });
   pi.on("tool_result", async (event, ctx) => {
     if (!isRexTerminal(ctx) || event.toolName !== "timeline_tasks" || event.isError) return;
@@ -138,16 +168,20 @@ export default function rexSessionContext(pi: ExtensionAPI) {
     const tasks = validateTasks(input.tasks);
     if (!tasks) return;
     const status = summarize(tasks);
-    const label = status.active?.title ?? (status.blocked ? "保留中" : "作業中");
-    await renameTab(label);
+    activeTitle = status.active?.title;
+    currentStatus = status.blocked ? "🟡 保留中" : "🟢 作業中";
+    await renameTab(tabLabel());
   });
   pi.on("agent_settled", async (event, ctx) => {
     if (!isRexTerminal(ctx)) return;
     const aborted = Boolean((event as { aborted?: boolean }).aborted);
-    await renameTab(aborted ? "中断" : "待機中");
+    currentStatus = aborted ? "🔴 中断" : "⚪ 待機中";
+    activeTitle = undefined;
+    await renameTab(tabLabel());
   });
   pi.on("session_shutdown", async (_event, ctx) => {
     if (!isRexTerminal(ctx)) return;
+    await renameQueue;
     if (!windowRenamedByUser && ownedWindow && lastWindowLabel && await readWindowLabel(ownedWindow) === lastWindowLabel) {
       await runRex(["window", "rename", "--", ownedWindow, originalWindowLabel ?? ""], 1000);
     }
