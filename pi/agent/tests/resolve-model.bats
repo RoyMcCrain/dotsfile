@@ -832,7 +832,7 @@ EOF
 	export MODEL_ROLES_FILE="$real_catalog"
 	run "$RESOLVER" --list
 	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' codex.default impl.default impl.haiku impl.luna impl.muse interactive.claude interactive.codex research.agy research.xai review.claude review.codex | sort)" ]
+	[ "$(printf '%s\n' "$output" | cut -f1 | sort)" = "$(printf '%s\n' browser.claude browser.default codex.default impl.default impl.haiku impl.luna impl.muse interactive.claude interactive.codex research.agy research.xai review.claude review.codex | sort)" ]
 	for role in review.grok review.fugu review.muse review.deepseek route.fugu.base route.fugu.ultra impl.deepseek oss.design oss.impl oss.review; do
 		run "$RESOLVER" "$role"
 		[ "$status" -ne 0 ]

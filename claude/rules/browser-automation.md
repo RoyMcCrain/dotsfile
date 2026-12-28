@@ -10,6 +10,11 @@
   (`REX_BLOCK` is set) with the `terminal-browser` command installed. Use
   Playwright instead for content inside cross-origin iframes, which
   terminal-browser cannot read or operate.
+- Delegate localhost UI checks that terminal-browser alone can complete, with
+  fixed steps and pass criteria, to a cheaper model through the `terminal-browser` skill's `run_browser.sh`, then review its
+  report and screenshots. Keep checks of only a few actions, root-cause
+  investigation, logins, non-localhost pages, and irreversible actions in the
+  main agent.
 - Use Playwright only when the task requires Playwright E2E tests,
   Chromium-specific or cross-browser behavior, viewport/device emulation,
   network mocking, tracing/video, or another CDP-only feature. Content inside

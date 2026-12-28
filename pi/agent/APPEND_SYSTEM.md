@@ -30,6 +30,7 @@
 ## Browser Automation Rules
 
 - Rex 内（`REX_BLOCK` があり、`terminal-browser` コマンドが使える）での日常的な UI 確認、スクリーンショット、画面操作には `terminal-browser` skill を優先する。viewport 変更・HAR・trace もこれで行ってよい。別オリジンの iframe 内は読み取りも操作もできないため、その場合は Playwright を使う。
+- 手順と合格条件が決まっていて `terminal-browser` だけで完了できる localhost の UI 確認は、`terminal-browser` skill の `run_browser.sh` で `browser.default` に委譲し、親は確認項目の作成と結果のレビューに専念する。数回で終わる操作、原因調査、ログイン、localhost 以外、取り消せない操作は親が行う。
 - Playwright は、Playwright E2E テスト、Chromium 固有・クロスブラウザ確認、viewport/device emulation、network mocking、trace/video、CDP 専用機能、別オリジンの iframe 内の操作が必要な場合だけ使う。`terminal-browser` が使えない場合は Playwright をフォールバックとしてよい。
 - macOS で、利用者によるパスキー・1Password 拡張機能でのログイン、画面を見ながらの別オリジン iframe 操作、複数アカウントの同時ログインが必要な場合は、`mac-browser` skill で実物の Chrome を使う。専用プロファイルは利用者の了承を得てから使う。
 - すべての Playwright 利用（API・wrapper・CLI）は isolated session/profile を使う。ユーザーが明示しない限り、通常利用中の Chrome へ CDP/extension で attach したり、その profile を再利用したりしない。`playwright-cli` を使う場合は named isolated session を作り、同じタスク内で必ず `close` する。
