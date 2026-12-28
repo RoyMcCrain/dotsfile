@@ -46,7 +46,8 @@ def terminate_group(process):
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
         return
-    deadline = time.monotonic() + 2
+    # Runners may need about 2 seconds to stop their own child process groups.
+    deadline = time.monotonic() + 3
     while group_exists(process) and time.monotonic() < deadline:
         time.sleep(0.05)
     if group_exists(process):
