@@ -43,6 +43,10 @@ EOF
 		printf -- '---\ntrigger: always_on\n---\n\nsynthetic %s rule\n' "$name" >"$REPO/agents/rules/$name.md"
 		ln -s "../../agents/rules/$name.md" "$REPO/claude/rules/$name.md"
 	done
+	mkdir -p "$REPO/skills/terminal-browser/scripts"
+	printf '#!/usr/bin/env node\n' >"$REPO/skills/terminal-browser/scripts/op-credentials.mjs"
+	printf '{"plugins":[]}\n' >"$REPO/skills/terminal-browser/agent-browser.json"
+	printf 'synthetic terminal-browser\n' >"$REPO/skills/terminal-browser/SKILL.md"
 	printf 'synthetic pi base\n' >"$REPO/pi/agent/AGENTS.md"
 	printf 'synthetic codex base\n' >"$REPO/codex/AGENTS.md"
 	printf '{"mcpServers":{}}\n' >"$REPO/claude/mcp-servers.json"
@@ -108,6 +112,13 @@ expected_agents() {
 	[ -d "$HOME_FIXTURE/.codex/skills/sample" ]
 	[ ! -L "$HOME_FIXTURE/.codex/skills/sample" ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/sample/data")" = 'ordinary user data' ]
+}
+
+@test 'setup links terminal-browser plugin and config and opts out of skill linking' {
+	run_setup
+	[ "$(readlink "$HOME_FIXTURE/.local/bin/agent-browser-plugin-1password")" = "$(realpath "$REPO")/skills/terminal-browser/scripts/op-credentials.mjs" ]
+	[ "$(readlink "$HOME_FIXTURE/.agent-browser/config.json")" = "$(realpath "$REPO")/skills/terminal-browser/agent-browser.json" ]
+	[ "$(cat "$HOME_FIXTURE/.local/state/terminal-browser/skills-choice")" = no ]
 }
 
 @test 'shared rule generation writes all seven rules once in order without YAML headers' {

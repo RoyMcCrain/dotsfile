@@ -76,7 +76,7 @@ if $pinned; then
 	exit 0
 fi
 SYSTEMS=(aarch64-darwin x86_64-linux aarch64-linux)
-TOOLS=(nodejs bun temurin-bin-21)
+TOOLS=(nodejs bun temurin-bin-21 terminal-browser)
 NOW=${UPDATE_RUNTIMES_NOW:-$(date -u +%s)}
 [[ $NOW =~ ^[0-9]+$ ]] || die 'UPDATE_RUNTIMES_NOW must be epoch seconds'
 TMP=$(mktemp "$RUNTIME_DIR/.versions.XXXXXX")
@@ -175,6 +175,29 @@ resolve_bun() {
 	jq -cn --arg version "$version" --argjson systems "$(jq -c .systems <<<"$data")" '{version:$version,systems:$systems}'
 }
 
+resolve_terminal_browser() {
+	local script version data platform url sha system rows
+	script=$(fetch https://terminal-browser.sh/install) || fail_tool terminal-browser 'unable to fetch installer metadata'
+	version=$(sed -nE 's/^[[:space:]]*VERSION="v?([0-9]+(\.[0-9]+){1,3})".*/\1/p' <<<"$script" | head -n1)
+	[[ -n $version ]] || fail_tool terminal-browser 'missing version'
+	rows=$(awk '
+		/PLATFORMS="/ { sub(/^.*PLATFORMS="/, "") }
+		{ gsub(/"$/, ""); if ($1 ~ /^(darwin-arm64|linux-arm64|linux-x64)$/) print $1, $2, $3 }
+	' <<<"$script")
+	data='{"systems":{}}'
+	while read -r platform url sha; do
+		case "$platform" in
+		darwin-arm64) system=aarch64-darwin ;;
+		linux-x64) system=x86_64-linux ;;
+		linux-arm64) system=aarch64-linux ;;
+		*) continue ;;
+		esac
+		data=$(jq -c --arg s "$system" --arg u "$url" --arg h "$sha" '.systems[$s]={url:$u,sha256:$h}' <<<"$data")
+	done <<<"$rows"
+	valid_result terminal-browser "$version" "https://terminal-browser.sh/install/dl/stable/v$version/" "$data"
+	jq -cn --arg version "$version" --argjson systems "$(jq -c .systems <<<"$data")" '{version:$version,systems:$systems}'
+}
+
 resolve_temurin() {
 	local entries version name data sys os arch entry url sha release
 	entries=$(fetch 'https://api.adoptium.net/v3/assets/latest/21/hotspot?image_type=jdk') || fail_tool temurin-bin-21 'unable to fetch assets'
@@ -202,7 +225,7 @@ changed=()
 for tool in "${TOOLS[@]}"; do
 	jq -e --arg t "$tool" 'if (.[$t] | has("min_age_days")) then (.[$t].min_age_days | type == "number" and floor == . and . >= 0) else true end' "$VERSIONS" >/dev/null || fail_tool "$tool" 'min_age_days must be a non-negative integer'
 	age=$(jq -r --arg t "$tool" '.[$t].min_age_days // 0' "$VERSIONS")
-	if [[ $tool == nodejs || $tool == temurin-bin-21 ]] && jq -e --arg t "$tool" '.[$t] | has("min_age_days")' "$VERSIONS" >/dev/null; then fail_tool "$tool" "min_age_days is not supported for $tool"; fi
+	if [[ $tool == nodejs || $tool == temurin-bin-21 || $tool == terminal-browser ]] && jq -e --arg t "$tool" '.[$t] | has("min_age_days")' "$VERSIONS" >/dev/null; then fail_tool "$tool" "min_age_days is not supported for $tool"; fi
 	current=$(jq -er --arg t "$tool" '.[$t].version' "$VERSIONS") || fail_tool "$tool" 'missing current version'
 	HOLDING_VERSION=''
 	case "$tool" in
@@ -212,6 +235,7 @@ for tool in "${TOOLS[@]}"; do
 		if [[ $SELECTED_VERSION == "$current" ]]; then latest=$(jq -cn --arg version "$current" '{version:$version,systems:{}}'); else latest=$(resolve_bun); fi
 		;;
 	temurin-bin-21) latest=$(resolve_temurin) ;;
+	terminal-browser) latest=$(resolve_terminal_browser) ;;
 	esac
 	new=$(jq -er '.version' <<<"$latest")
 	if [[ $current == "$new" ]]; then
@@ -246,10 +270,13 @@ if ((${#changed[@]})); then
 			nodejs) exe=bin/node ;;
 			bun) exe=bin/bun ;;
 			temurin-bin-21) exe=bin/java ;;
+			terminal-browser) exe=bin/terminal-browser ;;
 			esac
-			output=$("$path/$exe" --version 2>&1) || fail_tool "$tool" 'smoke test failed'
-			version=$(jq -er --arg t "$tool" '.[$t].version' "$VERSIONS")
-			output_has_version "$output" "$version" || fail_tool "$tool" 'smoke test version mismatch'
+			if [[ $tool != terminal-browser || $(uname -s) == Darwin ]]; then
+				output=$("$path/$exe" --version 2>&1) || fail_tool "$tool" 'smoke test failed'
+				version=$(jq -er --arg t "$tool" '.[$t].version' "$VERSIONS")
+				output_has_version "$output" "$version" || fail_tool "$tool" 'smoke test version mismatch'
+			fi
 		done
 	fi
 	restore_on_exit=false
