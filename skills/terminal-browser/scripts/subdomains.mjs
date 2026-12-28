@@ -5,6 +5,8 @@ const ENTRY_FIELDS = ['appOrigin', 'subdomainOrigin', 'loginPath'];
 const ENTRY_KEYS = [...ENTRY_FIELDS, 'githubPr'];
 const GITHUB_PR_FIELDS = ['repo', 'workflow', 'check', 'comment'];
 const PLACEHOLDER = '{value}';
+// {value} の後に2ラベル以上を求める。ポート番号や、値によって別ドメインになる app-{value}.com を許可しないため
+const ORIGIN_PATTERN = /^https:\/\/(?:[a-z0-9-]+\.)*[a-z0-9-]*\{value\}[a-z0-9-]*(?:\.[a-z0-9-]+){2,}(?::\d+)?$/;
 const VALUE_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
 const isObject = (value) => value !== null && typeof value === 'object';
@@ -80,7 +82,7 @@ export const isSubdomainValue = (value) => VALUE_PATTERN.test(value) && value.le
 
 export const readSubdomain = (name, value) => {
   const entry = findEntry(readConfig(), name);
-  if (!isValidEntry(entry) || entry.subdomainOrigin.split(PLACEHOLDER).length !== 2) return undefined;
+  if (!isValidEntry(entry) || !ORIGIN_PATTERN.test(entry.subdomainOrigin)) return undefined;
   if (!isValidGithubPr(entry, value)) return undefined;
   const subdomain = toSubdomain(entry, value);
   return isSafeSubdomain(entry, subdomain) ? subdomain : undefined;

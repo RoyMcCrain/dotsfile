@@ -47,9 +47,9 @@ process.stdout.write(fs.readFileSync(process.env.LOG + '.pr', 'utf8'));
 
 const sha = 'a'.repeat(40);
 const githubPr = {
-  repo: 'github.com/example-org/example-app', workflow: 'Deploy preview', check: 'deploy-preview', comment: 'Deployed {sha} to {origin}',
+  repo: 'github.com/example-org/example-app', workflow: 'Deploy preview', check: 'deploy-preview', comment: 'Deployed {sha}\n{origin}',
 };
-const previewFor = (origin) => ({ author: { login: 'github-actions' }, body: `Deployed ${sha} to ${origin}\r\n` });
+const previewFor = (origin) => ({ author: { login: 'github-actions' }, body: `Deployed ${sha}\r\n${origin}\r\n` });
 const check = { name: 'deploy-preview', workflowName: 'Deploy preview', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const subdomainOrigin = 'https://pr-1234.example.com';
 const approvedPr = {
@@ -63,7 +63,7 @@ const allowlistError = '許可リスト（subdomains.local.json）に有効な�
 const exampleEntry = {
   appOrigin: 'https://app.example.com', subdomainOrigin: 'https://pr-{value}.example.com', loginPath: '/login', githubPr,
 };
-const plainEntry = { appOrigin: 'https://app.example.com', subdomainOrigin: 'https://{value}.example.com', loginPath: '/login' };
+const plainEntry = { appOrigin: 'https://app.example.com', subdomainOrigin: 'https://{value}.example.com', loginPath: '/sign-in' };
 const allowlist = (entry = exampleEntry) => JSON.stringify({ example: entry });
 
 // 各テストは scripts/ を一時ディレクトリにコピーし、そこに許可リストを書いて実行する
@@ -135,17 +135,18 @@ test('fills the TOTP on the approved subdomain login page without exposing it', 
 });
 
 test('fills the TOTP on an allowed subdomain without githubPr and without calling gh', async (t) => {
-  const result = await run(t, { origin: 'https://staging.example.com', urls: appItem, args: ['--subdomain', 'example', 'staging'], config: allowlist(plainEntry) });
+  const result = await run(t, { origin: 'https://staging.example.com', pagePath: '/sign-in', urls: appItem, args: ['--subdomain', 'example', 'staging'], config: allowlist(plainEntry) });
   assert.equal(result.status, 0);
   assert.equal(result.value, '123456');
   assert.equal(result.gh, undefined);
 });
 
-test('rejects another value or path for an allowed subdomain without githubPr', async (t) => {
-  const options = { urls: appItem, args: ['--subdomain', 'example', 'staging'], config: allowlist(plainEntry) };
+test('rejects another value, path, or item for an allowed subdomain without githubPr', async (t) => {
+  const options = { origin: 'https://staging.example.com', pagePath: '/sign-in', urls: appItem, args: ['--subdomain', 'example', 'staging'], config: allowlist(plainEntry) };
   const otherValue = await run(t, { ...options, origin: 'https://prod.example.com' });
-  const otherPath = await run(t, { ...options, origin: 'https://staging.example.com', pagePath: '/logout' });
-  for (const result of [otherValue, otherPath]) {
+  const otherPath = await run(t, { ...options, pagePath: '/login' });
+  const otherItem = await run(t, { ...options, urls: [{ href: 'https://app.example.net/login' }] });
+  for (const result of [otherValue, otherPath, otherItem]) {
     assert.equal(result.status, 1);
     assert.equal(result.value, undefined);
   }
@@ -226,6 +227,8 @@ test('rejects a subdomain without a usable allowlist entry before calling gh or 
     { config: allowlist({ ...exampleEntry, githubPr: { ...githubPr, workflow: undefined } }) },
     { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr.example.com' }) },
     { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr-{value}.example.com/{value}' }) },
+    { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://app.example.com:{value}' }) },
+    { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://app-{value}.com' }) },
     { config: allowlist({ ...exampleEntry, appOrigin: 'http://app.example.com' }) },
     { config: allowlist({ ...exampleEntry, appOrigin: 'https://*.example.com' }) },
     { config: allowlist({ ...exampleEntry, subdomainOrigin: 'https://pr-{value}.*.example.com' }) },
@@ -280,9 +283,9 @@ test('rejects a PR that fails any check on the GitHub data', async (t) => {
     { headRefOid: 'a'.repeat(12) },
     { headRefOid: 'b'.repeat(40) },
     { comments: [{ ...previewFor(subdomainOrigin), author: { login: 'some-user' } }] },
-    { comments: [{ ...previewFor(subdomainOrigin), body: `Deployed ${sha} to ${subdomainOrigin}\r\nextra` }] },
+    { comments: [{ ...previewFor(subdomainOrigin), body: `Deployed ${sha}\r\n${subdomainOrigin}\r\nextra` }] },
     { comments: [previewFor('https://pr-1235.example.com')] },
-    { comments: [{ ...previewFor(subdomainOrigin), body: `Deployed ${'c'.repeat(40)} to ${subdomainOrigin}` }] },
+    { comments: [{ ...previewFor(subdomainOrigin), body: `Deployed ${'c'.repeat(40)}\r\n${subdomainOrigin}` }] },
     { comments: [] },
     { statusCheckRollup: [{ ...check, conclusion: 'FAILURE' }] },
     { statusCheckRollup: [{ ...check, status: 'IN_PROGRESS', conclusion: null }] },
