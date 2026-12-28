@@ -33,7 +33,7 @@ export default function rexSessionContext(pi: ExtensionAPI) {
   let originalWindowLabel: string | undefined;
   let lastWindowLabel: string | undefined;
   let windowRenamedByUser = false;
-  let currentStatus = "⚪ 待機中";
+  let currentStatus = "🔷 待機中";
   let activeTitle: string | undefined;
   let renameQueue = Promise.resolve();
   let sessionName: string | undefined;
@@ -134,7 +134,7 @@ export default function rexSessionContext(pi: ExtensionAPI) {
     priorTaskTabs = process.env.PI_REX_TASK_TABS;
     windowRenamedByUser = false;
     if (process.env.PI_REX_TASK_TABS !== "0") process.env.PI_REX_TASK_TABS = "1";
-    currentStatus = "⚪ 待機中";
+    currentStatus = "🔷 待機中";
     activeTitle = undefined;
     sessionName = pi.getSessionName();
     await rememberWindow();
@@ -171,13 +171,13 @@ export default function rexSessionContext(pi: ExtensionAPI) {
     if (!tasks) return;
     const status = summarize(tasks);
     activeTitle = status.active?.title;
-    currentStatus = status.blocked ? "🟡 保留中" : "🟢 作業中";
+    currentStatus = status.blocked ? "✋ 保留中" : "🟢 作業中";
     await renameTab(tabLabel());
   });
   pi.on("agent_settled", async (event, ctx) => {
     if (!isRexTerminal(ctx)) return;
     const aborted = Boolean((event as { aborted?: boolean }).aborted);
-    currentStatus = aborted ? "🔴 中断" : "⚪ 待機中";
+    currentStatus = aborted ? "❌ 中断" : "🔷 待機中";
     activeTitle = undefined;
     await renameTab(tabLabel());
   });

@@ -123,7 +123,7 @@ test("enables Rex progress tabs and renames the owner tab while work runs", asyn
   });
   assertEquals(pi.tabLabels.at(-1), "🟢 予約APIを修正");
   await pi.emit("agent_settled", {});
-  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中");
+  assertEquals(pi.tabLabels.at(-1), "🔷 待機中");
   await pi.emit("session_shutdown", {});
   assertEquals(pi.tabLabels.at(-1), "");
   assertEquals([...pi.targets], ["w1"]);
@@ -136,7 +136,7 @@ test("task-tab opt-out keeps main progress but does not enable separate task tab
   await pi.start();
   await pi.emit("agent_start", {});
   assertEquals(process.env.PI_REX_TASK_TABS, "0");
-  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中", "🟢 作業中"]);
   await pi.emit("session_shutdown", {});
   assertEquals(process.env.PI_REX_TASK_TABS, "0");
 });
@@ -147,7 +147,7 @@ test("does not restore a tab after the user renames it during the session", asyn
   await pi.emit("agent_start", {});
   pi.manualRename("手動の名前");
   await pi.emit("session_shutdown", {});
-  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中", "🟢 作業中"]);
 });
 
 test("retries transient Rex tab failures on the next event", async () => {
@@ -155,14 +155,14 @@ test("retries transient Rex tab failures on the next event", async () => {
   await pi.start();
   pi.failRename(true);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["⚪ 待機中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中"]);
   pi.failRename(false);
   pi.failList(true);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["⚪ 待機中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中"]);
   pi.failList(false);
   await pi.emit("agent_start", {});
-  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中", "🟢 作業中"]);
 });
 
 test("does not restore a manually renamed tab after the user picks its former auto label", async () => {
@@ -173,7 +173,7 @@ test("does not restore a manually renamed tab after the user picks its former au
   await pi.emit("agent_settled", {});
   pi.manualRename("🟢 作業中");
   await pi.emit("session_shutdown", {});
-  assertEquals(pi.tabLabels, ["⚪ 待機中", "🟢 作業中"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中", "🟢 作業中"]);
 });
 
 test("restores a custom original tab label and the task-tab environment after shutdown", async () => {
@@ -215,9 +215,9 @@ test("shows blocked and interrupted progress states", async () => {
   const pi = createPi();
   await pi.start();
   await pi.emit("tool_result", { toolName: "timeline_tasks", input: { tasks: [{ id: "x", title: "wait", status: "blocked" }] } });
-  assertEquals(pi.tabLabels.at(-1), "🟡 保留中");
+  assertEquals(pi.tabLabels.at(-1), "✋ 保留中");
   await pi.emit("agent_settled", { aborted: true });
-  assertEquals(pi.tabLabels.at(-1), "🔴 中断");
+  assertEquals(pi.tabLabels.at(-1), "❌ 中断");
 });
 
 test("adds the Rex guide to the system prompt inside Rex", async () => {
@@ -276,7 +276,7 @@ test("shows the name of a session opened with /resume or pi --continue", async (
     pi.state.name = "repo｜old-task";
     await pi.start(reason);
     assertEquals(pi.labels, ["old-task｜repo"]);
-    assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
+    assertEquals(pi.tabLabels, ["🔷 待機中｜old-task"]);
   }
 });
 
@@ -285,11 +285,11 @@ test("shows the task before the repo on the session and only the task on the tab
   pi.state.name = " repo ｜ 予約APIの修正 ";
   await pi.start();
   assertEquals(pi.labels, ["予約APIの修正｜repo"]);
-  assertEquals(pi.tabLabels, ["⚪ 待機中｜予約APIの修正"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中｜予約APIの修正"]);
   await pi.emit("agent_start", {});
   assertEquals(pi.tabLabels.at(-1), "🟢 作業中｜予約APIの修正");
   await pi.emit("agent_settled", { aborted: true });
-  assertEquals(pi.tabLabels.at(-1), "🔴 中断｜予約APIの修正");
+  assertEquals(pi.tabLabels.at(-1), "❌ 中断｜予約APIの修正");
 });
 
 test("refreshes the current status tab when the name changes", async () => {
@@ -308,7 +308,7 @@ test("clears a previous task on a nameless session start", async () => {
   await pi.start();
   pi.state.name = undefined;
   await pi.start("resume");
-  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中");
+  assertEquals(pi.tabLabels.at(-1), "🔷 待機中");
 });
 
 test("shows the full name on the tab when the task is empty or no separator exists", async () => {
@@ -316,10 +316,10 @@ test("shows the full name on the tab when the task is empty or no separator exis
   pi.state.name = "  old-task  ";
   await pi.start();
   assertEquals(pi.labels, ["old-task"]);
-  assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
+  assertEquals(pi.tabLabels, ["🔷 待機中｜old-task"]);
   await pi.setName("repo｜ ");
   assertEquals(pi.labels.at(-1), "repo｜");
-  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中｜repo｜");
+  assertEquals(pi.tabLabels.at(-1), "🔷 待機中｜repo｜");
 });
 
 test("serializes overlapping name and timeline updates without freezing later tabs", async () => {
@@ -336,7 +336,7 @@ test("serializes overlapping name and timeline updates without freezing later ta
   pi.releaseRename();
   await Promise.all([nameChange, timeline]);
   await pi.emit("agent_settled", {});
-  assertEquals(pi.tabLabels.at(-1), "⚪ 待機中｜new");
+  assertEquals(pi.tabLabels.at(-1), "🔷 待機中｜new");
   assertEquals(pi.tabLabels.includes("🟢 現在の作業"), true);
 });
 
