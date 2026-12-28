@@ -43,8 +43,21 @@ assert_no_dispatch() {
 	assert_dispatch 'Web検索｜agy' "$ROOT/skills/cross-research/scripts/agy-url-search.sh" --query test --output "$TMP/out"
 }
 
+@test "Claude review dispatches its tab label" {
+	printf '%s\n' '#!/usr/bin/env bash' 'echo claude-code/test' >"$MODEL_RESOLVER"
+	assert_dispatch 'レビュー｜Claude' "$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --role review.claude --prompt "$TMP/nonexistent" --input "$TMP/nonexistent"
+}
+
+@test "Codex review dispatches its tab label" {
+	assert_dispatch 'レビュー｜Codex' "$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --model openai/test --prompt "$TMP/nonexistent" --input "$TMP/nonexistent"
+}
+
 @test "disabled task tabs do not dispatch" {
 	export PI_REX_TASK_TABS=0
+	assert_no_dispatch env -u BATS_TEST_TMPDIR "$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --role review.claude --prompt "$TMP/nonexistent" --input "$TMP/nonexistent"
+	run env -u BATS_TEST_TMPDIR "$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --model openai/test --prompt "$TMP/nonexistent" --input "$TMP/nonexistent"
+	[ "$status" -eq 1 ]
+	[ ! -e "$REX_CALL" ]
 	assert_no_dispatch env -u BATS_TEST_TMPDIR "$ROOT/skills/impl/scripts/run_impl.sh" --prompt "$TMP/nonexistent"
 	assert_no_dispatch env -u BATS_TEST_TMPDIR "$ROOT/skills/cross-research/scripts/agy-url-search.sh" --query test --output "$TMP/out"
 	assert_no_dispatch env -u BATS_TEST_TMPDIR "$ROOT/skills/cross-research/scripts/grok-x-search.sh" --mode web --query test --output "$TMP/out"
