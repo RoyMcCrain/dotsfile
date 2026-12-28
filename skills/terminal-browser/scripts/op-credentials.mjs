@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { httpUrl, itemUrls, readItem } from './op-item.mjs';
+import { httpUrl, itemUrls, readItem, unregisteredSite } from './op-item.mjs';
 
 const protocol = 'agent-browser.plugin.v1';
 
@@ -19,7 +19,7 @@ const resolveUrl = (requestUrl, urls) => {
   if (requestUrl) {
     const requested = httpUrl(requestUrl);
     if (!requested || !urls.some(({ origin }) => origin === requested.origin)) {
-      return { error: failure('このURLは1Passwordの項目に登録されていません。') };
+      return { error: failure(unregisteredSite) };
     }
     return { url: requested.href };
   }

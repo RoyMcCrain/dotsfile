@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
+export const unregisteredSite = 'このサイトは1Passwordの項目に登録されていません。接続先と項目が正しいと確認できた場合だけ、このHTTPSサイトを追加するか利用者に相談してください。';
+
 export const httpUrl = (value) => {
   try {
     const url = new URL(value);
