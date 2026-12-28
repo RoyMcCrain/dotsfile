@@ -149,6 +149,12 @@ print_normalized() {
 
 main() {
 	parse_args "$@"
+	if [[ "$mode" == web && "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" ]] && command -v python3 >/dev/null 2>&1 && command -v rex >/dev/null 2>&1; then
+		local script_dir helper
+		script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+		helper=$(cd "$script_dir/../../../scripts" && pwd -P)/rex_task_tab.py
+		exec python3 -I "$helper" --label 'Web検索｜Grok' -- "$BASH" "$script_dir/grok-x-search.sh" "$@"
+	fi
 
 	local resolved api_model token payload http_code search_prompt search_tool
 	resolved=$(resolve_role research.xai) || exit 1
