@@ -16,6 +16,10 @@
   cross-origin iframes also qualifies. If `terminal-browser` is unavailable,
   Playwright may be used as the fallback. Inside Rex,
   terminal-browser's own viewport, HAR, and trace commands are fine for debugging.
+- On macOS, use the `mac-browser` skill to drive real Chrome when the user must
+  log in with a passkey or the 1Password extension, when operating cross-origin
+  iframes in a visible window, or when several accounts must be logged in at
+  once. Get the user's approval before using its dedicated profile.
 - Every Playwright invocation (API, wrapper, or CLI) MUST use an isolated
   session/profile. MUST NOT attach to the user's normal Chrome through
   CDP/extension or reuse its profile unless the user explicitly requests it.
