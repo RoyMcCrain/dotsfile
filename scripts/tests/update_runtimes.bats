@@ -10,7 +10,8 @@ setup() {
 {
   "nodejs": {"major": 26, "version": "26.1.0", "systems": {"aarch64-darwin": {"url":"https://nodejs.org/dist/v26.1.0/a","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"x86_64-linux":{"url":"https://nodejs.org/dist/v26.1.0/b","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"aarch64-linux":{"url":"https://nodejs.org/dist/v26.1.0/c","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},
   "bun": {"version":"1.1.0","min_age_days":3,"systems":{}}, 
-  "temurin-bin-21": {"version":"21.1.0+1","systems":{}}
+  "temurin-bin-21": {"version":"21.1.0+1","systems":{}},
+  "terminal-browser": {"version":"0.18.0","systems":{}}
 }
 EOF
 	printf 'fixture flake\n' >"$RUNTIME_DIR/flake.nix"
@@ -20,6 +21,7 @@ EOF
 url=''
 for arg in "$@"; do [[ $arg == https://* ]] && url=$arg; done
 case "$url" in
+	https://terminal-browser.sh/install) url=https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-linux-arm64.tar.gz; [[ ${FAKE_MODE:-} == bad-terminal ]] && url=${url/terminal-browser.sh/terminal-browser.sh.example.invalid}; printf 'VERSION="v0.19.0"\nPLATFORMS="\ndarwin-arm64 https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-darwin-arm64.tar.gz ea489bb64aa1b90edbe32b263e8f7ecc9da0e0fda38e200aa7efdb3c436b6e34 100\nlinux-arm64 %s 3788d15c0c80c9db25e0acc4532a7f250b0c692079a8c9aaa517c4bf2d2d644f 100\nlinux-x64 https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-linux-x64.tar.gz 9244661b7905c52df1d54a7b1e8647b316ac81e3173c8b2971b6579772d1da7b 100"\n' "$url" ;;
 	https://nodejs.org/dist/index.json) printf '[{"version":"v27.9.0"},{"version":"v26.2.0"}]\n' ;;
 	https://nodejs.org/dist/v26.2.0/SHASUMS256.txt) i=1; for f in node-v26.2.0-darwin-arm64.tar.gz node-v26.2.0-linux-x64.tar.xz node-v26.2.0-linux-arm64.tar.xz; do printf '%064d  %s\n' "$i" "$f"; ((i+=1)); done ;;
 	https://api.github.com/repos/oven-sh/bun/releases?per_page=30) printf '%s\n' "$FAKE_BUN_RELEASES"; [[ ${FAKE_MODE:-} != fetch-error ]] ;;
@@ -30,14 +32,16 @@ esac
 EOF
 	chmod +x "$BIN/ax"
 	mkdir -p "$FIXTURE/out/bin"
-	for prog in node bun java; do
+	for prog in node bun java terminal-browser; do
 		case "$prog" in
 		node) version=26.2.0 ;;
 		bun) version=1.2.0 ;;
 		java) version=21.2.0+2 ;;
+		terminal-browser) version=v0.19.0 ;;
 		esac
 		cat >"$FIXTURE/out/bin/$prog" <<EOF
 #!/usr/bin/env bash
+printf '%s\\n' $prog >>"$FIXTURE/smoke.log"
 printf '%s\\n' "\${SMOKE_VERSION:-$version}"
 EOF
 		chmod +x "$FIXTURE/out/bin/$prog"
@@ -65,6 +69,13 @@ EOF
 	}
 	jq -e '.nodejs.major == 26 and .nodejs.version == "26.2.0" and .bun.version == "1.2.0" and .["temurin-bin-21"].version == "21.2.0+2"' "$RUNTIME_DIR/versions.json"
 	[ "$(jq '.nodejs.systems|length' "$RUNTIME_DIR/versions.json")" -eq 3 ]
+	jq -e '."terminal-browser".version == "0.19.0" and
+	  ."terminal-browser".systems["aarch64-darwin"].url == "https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-darwin-arm64.tar.gz" and
+	  ."terminal-browser".systems["aarch64-darwin"].sha256 == "ea489bb64aa1b90edbe32b263e8f7ecc9da0e0fda38e200aa7efdb3c436b6e34" and
+	  ."terminal-browser".systems["x86_64-linux"].url == "https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-linux-x64.tar.gz" and
+	  ."terminal-browser".systems["x86_64-linux"].sha256 == "9244661b7905c52df1d54a7b1e8647b316ac81e3173c8b2971b6579772d1da7b" and
+	  ."terminal-browser".systems["aarch64-linux"].url == "https://terminal-browser.sh/install/dl/stable/v0.19.0/terminal-browser-linux-arm64.tar.gz" and
+	  ."terminal-browser".systems["aarch64-linux"].sha256 == "3788d15c0c80c9db25e0acc4532a7f250b0c692079a8c9aaa517c4bf2d2d644f"' "$RUNTIME_DIR/versions.json"
 	jq -e '
 	  (.nodejs.systems["aarch64-darwin"].url | endswith("/v26.2.0/node-v26.2.0-darwin-arm64.tar.gz")) and
 	  (.nodejs.systems["x86_64-linux"].url | endswith("/v26.2.0/node-v26.2.0-linux-x64.tar.xz")) and
@@ -95,8 +106,8 @@ EOF
 	run "$SCRIPT"
 	[ "$status" -eq 0 ]
 	jq -e '.nodejs.version == "26.2.0" and .bun.version == "1.2.0" and .["temurin-bin-21"].version == "21.2.0+2"' "$RUNTIME_DIR/versions.json"
-	[ "$(wc -l <"$FIXTURE/nix.log")" -eq 3 ]
-	for tool in nodejs bun temurin-bin-21; do
+	[ "$(wc -l <"$FIXTURE/nix.log")" -eq 4 ]
+	for tool in nodejs bun temurin-bin-21 terminal-browser; do
 		[[ "$(cat "$FIXTURE/nix.log")" == *"#$tool "* ]]
 	done
 }
@@ -107,6 +118,39 @@ EOF
 	[ "$status" -eq 10 ]
 	cmp "$FIXTURE/before" "$RUNTIME_DIR/versions.json"
 	[ ! -e "$FIXTURE/nix.log" ]
+}
+
+@test 'terminal-browser URL outside official prefix fails without changing versions.json' {
+	cp "$RUNTIME_DIR/versions.json" "$FIXTURE/before"
+	FAKE_MODE=bad-terminal
+	export FAKE_MODE
+	run "$SCRIPT" --no-build
+	[ "$status" -ne 0 ]
+	[[ "$output" == *'terminal-browser:'* ]]
+	cmp "$FIXTURE/before" "$RUNTIME_DIR/versions.json"
+}
+
+fake_uname() {
+	printf '#!/usr/bin/env bash\nprintf "%%s\\n" %s\n' "$1" >"$BIN/uname"
+	chmod +x "$BIN/uname"
+	export PATH="$BIN:$PATH"
+}
+
+@test 'Linux skips only the terminal-browser smoke test' {
+	fake_uname Linux
+	run "$SCRIPT"
+	[ "$status" -eq 0 ]
+	[ "$(cat "$FIXTURE/smoke.log")" = $'node\nbun\njava' ]
+}
+
+@test 'macOS smoke-tests terminal-browser and restores versions.json on failure' {
+	fake_uname Darwin
+	cp "$RUNTIME_DIR/versions.json" "$FIXTURE/before"
+	printf '#!/usr/bin/env bash\nexit 1\n' >"$FIXTURE/out/bin/terminal-browser"
+	run "$SCRIPT"
+	[ "$status" -ne 0 ]
+	[[ "$output" == *'terminal-browser: smoke test failed'* ]]
+	cmp "$FIXTURE/before" "$RUNTIME_DIR/versions.json"
 }
 
 @test 'missing upstream checksum fails without changing versions.json' {
@@ -155,7 +199,7 @@ EOF
 }
 
 @test 'all current versions leave versions.json unchanged and skip builds' {
-	jq '.nodejs.version="26.2.0" | .bun.version="1.2.0" | .["temurin-bin-21"].version="21.2.0+2"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
+	jq '.nodejs.version="26.2.0" | .bun.version="1.2.0" | .["temurin-bin-21"].version="21.2.0+2" | .["terminal-browser"].version="0.19.0"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
 	mv "$FIXTURE/current" "$RUNTIME_DIR/versions.json"
 	cp "$RUNTIME_DIR/versions.json" "$FIXTURE/before"
 	run "$SCRIPT"
@@ -179,7 +223,7 @@ EOF
 }
 
 @test 'held release alone does not make check report an update' {
-	jq '.nodejs.version="26.2.0" | .bun.version="1.2.0" | .["temurin-bin-21"].version="21.2.0+2"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
+	jq '.nodejs.version="26.2.0" | .bun.version="1.2.0" | .["temurin-bin-21"].version="21.2.0+2" | .["terminal-browser"].version="0.19.0"' "$RUNTIME_DIR/versions.json" >"$FIXTURE/current"
 	mv "$FIXTURE/current" "$RUNTIME_DIR/versions.json"
 	run "$SCRIPT" --check
 	[ "$status" -eq 0 ]

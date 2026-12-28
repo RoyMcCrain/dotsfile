@@ -23,6 +23,7 @@
     "path:./runtime-packages#nodejs",
     "path:./runtime-packages#bun",
     "path:./runtime-packages#temurin-bin-21",
+    "path:./runtime-packages#terminal-browser",
     "terraform@latest",
     "pnpm@latest",
     "git@latest",
@@ -52,7 +53,8 @@
     "NPM_CONFIG_PREFIX": "$HOME/.local/share/npm-global",
     "GOBIN":             "$HOME/.local/bin",
     "GOPATH":            "$HOME/.local/share/go",
-    "GOMODCACHE":        "$HOME/.cache/go/mod"
+    "GOMODCACHE":        "$HOME/.cache/go/mod",
+    "TERMINAL_BROWSER_NO_TELEMETRY": "1"
   },
   "shell": {
     "init_hook": [],

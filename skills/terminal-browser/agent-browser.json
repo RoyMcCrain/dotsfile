@@ -1,0 +1,11 @@
+{
+  "plugins": [
+    {
+      "name": "1password",
+      "command": "agent-browser-plugin-1password",
+      "capabilities": [
+        "credential.read"
+      ]
+    }
+  ]
+}

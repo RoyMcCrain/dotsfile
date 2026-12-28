@@ -112,6 +112,11 @@ fi
 mkdir -p "$HOME/.local/bin"
 link_managed "$BASE_DIR/scripts/ai-commit.sh" "$HOME/.local/bin/ai-commit"
 link_managed "$BASE_DIR/scripts/obsidian/obsidian-local" "$HOME/.local/bin/obsidian-local"
+link_managed "$BASE_DIR/skills/terminal-browser/scripts/op-credentials.mjs" "$HOME/.local/bin/agent-browser-plugin-1password"
+link_managed "$BASE_DIR/skills/terminal-browser/agent-browser.json" "$HOME/.agent-browser/config.json"
+mkdir -p "$HOME/.local/state/terminal-browser"
+# スキルは skills/terminal-browser で管理する。初回起動時に版番号入りのリンクが ~/.claude/skills（このリポジトリ）へ作られるのを防ぐ
+printf 'no\n' >"$HOME/.local/state/terminal-browser/skills-choice"
 # Only retire the exact obsolete repository-owned oss-dev link, even when dangling. Keep foreign and user files.
 oss_dev_link="$HOME/.local/bin/oss-dev"
 if [[ -L "$oss_dev_link" && $(readlink "$oss_dev_link") == "$BASE_DIR/scripts/oss-dev.sh" ]]; then rm -- "$oss_dev_link"; fi
