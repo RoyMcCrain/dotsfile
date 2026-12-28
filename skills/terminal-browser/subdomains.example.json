@@ -1,0 +1,18 @@
+{
+  "example": {
+    "appOrigin": "https://app.example.com",
+    "subdomainOrigin": "https://{value}.example.com",
+    "loginPath": "/login"
+  },
+  "example-pr": {
+    "appOrigin": "https://app.example.net",
+    "subdomainOrigin": "https://pr-{value}.example.net",
+    "loginPath": "/login",
+    "githubPr": {
+      "repo": "github.com/example-org/example-app",
+      "workflow": "Deploy preview",
+      "check": "deploy-preview",
+      "comment": "Deployed {sha} to {origin}"
+    }
+  }
+}
