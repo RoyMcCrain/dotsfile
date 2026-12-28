@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
 	ROOT=$(cd "$(dirname "$BATS_TEST_FILENAME")/../.." && pwd -P)
 	TMP="$BATS_TEST_TMPDIR/runners"
-	mkdir -p "$TMP/agent" "$TMP/ext" "$TMP/runs" "$TMP/work"
+	mkdir -p "$TMP/agent/extensions" "$TMP/ext" "$TMP/runs" "$TMP/work"
 	export PATH="$TMP:$PATH" REX_CALL="$TMP/call" PI_REX_TASK_TABS=1 REX_BLOCK=block:test
 	export WORKER_OUT="$TMP/worker.out" WORKER_ERR="$TMP/worker.err"
 	export PI_IMPL_BIN="$TMP/fake-pi" PI_REVIEW_BIN="$TMP/fake-pi"
@@ -41,12 +41,17 @@ printf '%s\n' 'diag-line' >&2
 SH
 	chmod +x "$TMP/rex" "$TMP/resolver" "$TMP/fake-pi"
 	export MODEL_RESOLVER="$TMP/resolver"
+	touch "$TMP/agent/extensions/openai-latest.ts"
 }
 
 # Fake rex that starts the worker like `rex window new` and returns before the job runs.
 rex_starts_worker() {
 	cat >"$TMP/rex" <<'SH'
 #!/usr/bin/env bash
+if [[ " $* " == *' window rename '* ]]; then
+	printf '%s\n' "$REX_BLOCK" "${@: -1}" >"$REX_CALL.rename"
+	exit "${RENAME_STATUS:-0}"
+fi
 # Reject recursion even if the runner's dispatch guard regresses.
 [[ ! -e "$REX_CALL" ]] || exit 43
 printf '%s\n' "$3" >"$REX_CALL"
@@ -82,10 +87,11 @@ worker_out() {
 
 @test "implementation runs in its tab with Pi progress and keeps final text on stdout" {
 	rex_starts_worker
-	run --separate-stderr env -u BATS_TEST_TMPDIR RESOLVED_MODEL=provider/model:high \
+	run --separate-stderr env -u BATS_TEST_TMPDIR RESOLVED_MODEL=openai/gpt-luna-latest:high \
 		"$ROOT/skills/impl/scripts/run_impl.sh" --role impl.luna --prompt "$PROMPT" --cwd "$TMP/work"
 	[ "$status" -eq 0 ]
 	[ "$(<"$REX_CALL")" = '実装｜impl' ]
+	[ "$(<"$REX_CALL.rename")" = $'block:child\nluna｜実装' ]
 	[ "$(cat "$REX_CALL.env")" = events ]
 	[ "$output" = 'final answer' ]
 	[[ "$(cat "$WORKER_OUT")" == *$'\r\x1b[2K応答開始\n'* ]]
@@ -94,12 +100,21 @@ worker_out() {
 	[[ "$stderr" == *'run log directory'* ]]
 }
 
+@test "implementation succeeds when its tab cannot be renamed" {
+	rex_starts_worker
+	run --separate-stderr env -u BATS_TEST_TMPDIR RENAME_STATUS=1 RESOLVED_MODEL=provider/model:high \
+		"$ROOT/skills/impl/scripts/run_impl.sh" --role impl.luna --prompt "$PROMPT" --cwd "$TMP/work"
+	[ "$status" -eq 0 ]
+	[ -e "$REX_CALL.rename" ]
+	[ "$output" = 'final answer' ]
+}
+
 @test "Claude review runs in its tab in plain mode and keeps stderr on the parent" {
 	rex_starts_worker
-	run --separate-stderr env -u BATS_TEST_TMPDIR RESOLVED_MODEL=claude-code/test \
+	run --separate-stderr env -u BATS_TEST_TMPDIR RESOLVED_MODEL=claude-code/claude-sonnet-5-5:high \
 		"$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --role review.claude --prompt "$PROMPT" --input "$PATCH" --cwd "$TMP/work"
 	[ "$status" -eq 0 ]
-	[ "$(<"$REX_CALL")" = 'レビュー｜Claude' ]
+	[ "$(<"$REX_CALL")" = 'sonnet-5-5｜レビュー' ]
 	[ "$(cat "$REX_CALL.env")" = plain ]
 	[ "$output" = 'final answer' ]
 	[ "$stderr" = 'diag-line' ]
@@ -110,9 +125,9 @@ worker_out() {
 @test "Codex review with an events log shows attempt-prefixed Pi progress in its tab" {
 	rex_starts_worker
 	run --separate-stderr env -u BATS_TEST_TMPDIR \
-		"$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --model openai/test:high --prompt "$PROMPT" --input "$PATCH" --cwd "$TMP/work" --events-log "$TMP/work/run.events.jsonl"
+		"$ROOT/skills/parallel-review/scripts/run_pi_review.sh" --model openai/gpt-6-astra:high --prompt "$PROMPT" --input "$PATCH" --cwd "$TMP/work" --events-log "$TMP/work/run.events.jsonl"
 	[ "$status" -eq 0 ]
-	[ "$(<"$REX_CALL")" = 'レビュー｜Codex' ]
+	[ "$(<"$REX_CALL")" = '6-astra｜レビュー' ]
 	[ "$(cat "$REX_CALL.env")" = events ]
 	[ "$output" = 'final answer' ]
 	[[ "$(cat "$WORKER_OUT")" == *$'\r\x1b[2K試行1: 応答開始\n'* ]]

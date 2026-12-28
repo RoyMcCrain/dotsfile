@@ -13,6 +13,8 @@ readonly SYSTEM_PROMPT='You are a strict patch reviewer. Review only the supplie
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/review_common.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/../../../scripts/model-tab-name.sh"
 
 die() { review_common_die "$@"; }
 
@@ -336,8 +338,8 @@ run_in_rex_tab() {
 	[[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" ]] || return 0
 	command -v python3 >/dev/null 2>&1 && command -v rex >/dev/null 2>&1 || return 0
 
-	local label='レビュー｜Codex' mode=plain
-	[[ "$model" == claude-code/* ]] && label='レビュー｜Claude'
+	local label mode=plain
+	label="$(model_tab_name "$model")｜レビュー"
 	[[ -n "$events_log" ]] && mode=events
 	export REX_TASK_LOG=$mode
 	exec python3 -I "$SCRIPT_DIR/../../../scripts/rex_task_tab.py" --label "$label" -- "$BASH" "$SCRIPT_DIR/run_pi_review.sh" "$@"
