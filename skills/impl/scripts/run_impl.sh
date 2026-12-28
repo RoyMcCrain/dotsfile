@@ -7,6 +7,8 @@ if [[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TM
 	export REX_TASK_LOG=events
 	exec python3 -I "$SCRIPT_DIR/../../../scripts/rex_task_tab.py" --label '実装｜impl' -- "$BASH" "$SCRIPT_DIR/run_impl.sh" "$@"
 fi
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/../../../scripts/model-tab-name.sh"
 readonly SYSTEM_PROMPT="$SCRIPT_DIR/../references/system.md"
 readonly EVENTS_HELPER="$SCRIPT_DIR/run_impl_events.ts"
 readonly ROLE_SELECTOR="$SCRIPT_DIR/select_impl_role.ts"
@@ -177,6 +179,13 @@ resolve_impl_bin() {
 	fi
 }
 
+# The default model is chosen after the tab opens, so the label is updated here.
+show_model_in_tab() {
+	# REX_TASK_LOG_FD is set only inside a task tab; never rename the caller's tab.
+	[[ -n "${REX_TASK_LOG_FD:-}" ]] || return 0
+	rex --timeout 2s window rename -- "$(model_tab_name "$1")｜実装" >/dev/null 2>&1 || true
+}
+
 make_isolated_config() {
 	local source=$1 target=$2 role=$3 name original
 	cat >"$target/settings.json" <<'EOF'
@@ -344,6 +353,7 @@ main() {
 	if [[ "$role" != impl.muse && "${resolved_model%%:*}" == meta/*-contributor ]]; then
 		die "Meta Contributor models are reserved for role impl.muse"
 	fi
+	show_model_in_tab "$resolved_model"
 	if [[ "$resolved_model" == claude-code/* ]]; then
 		claude_code_extension=$(abs_path "$invocation_pwd" "${PI_CLAUDE_CODE_EXTENSION:-$source_config/git/github.com/earendil-works/pi-claude-code}")
 		[[ -d "$claude_code_extension" ]] || die "pi-claude-code extension not found: $claude_code_extension (run: pi update --extensions)"

@@ -36,7 +36,7 @@ bash "$HOME/.agents/skills/impl/scripts/run_impl.sh" \
   --cwd "$PWD"
 ```
 
-- Rex内のPiから実行すると、別タブに経過時間、ツール名と実行結果（成功・失敗）、応答本文が順次表示される。プロンプト、思考の本文、ツールの引数や出力は表示しない。`PI_REX_TASK_TABS=0`で別タブを無効にできる。
+- Rex内のPiから実行すると、別タブに経過時間、ツール名と実行結果（成功・失敗）、応答本文が順次表示される。プロンプト、思考の本文、ツールの引数や出力は表示しない。モデルが決まると、タブ名が`luna｜実装`のように変わる。`PI_REX_TASK_TABS=0`で別タブを無効にできる。
 - **実行メトリクス**はリポジトリ外に自動永続化（既定 `~/.local/share/impl/runs` または `IMPL_RUNS_DIR` / `--runs-dir`）。生プロンプト・assistant 全文・ツール引数は保存しない（`references/history-format.md`）
 - 比較・固定指定: `--role impl.haiku` / `--role impl.luna`。その他の具体的な catalog role も指定できる（`.pi` 必須、Cursor 専用 role は不可）。固定指定では usage 照会も fallback turn 消費も行わない。Meta Contributor モデルは `impl.muse` 以外の role で使えない
 - `--role` 省略時は、Pi が Bash に渡す `PI_PROVIDER` / `PI_MODEL` が Meta Muse Wonder / Muse Spark なら `impl.muse`、それ以外は `impl.default`。明示 `--role`（`impl.default` を含む）を優先する
