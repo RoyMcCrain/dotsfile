@@ -275,16 +275,16 @@ test("shows the name of a session opened with /resume or pi --continue", async (
     const pi = createPi();
     pi.state.name = "repo｜old-task";
     await pi.start(reason);
-    assertEquals(pi.labels, ["repo"]);
+    assertEquals(pi.labels, ["old-task｜repo"]);
     assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
   }
 });
 
-test("splits session and tab labels and keeps the task on status changes", async () => {
+test("shows the task before the repo on the session and only the task on the tab", async () => {
   const pi = createPi();
   pi.state.name = " repo ｜ 予約APIの修正 ";
   await pi.start();
-  assertEquals(pi.labels, ["repo"]);
+  assertEquals(pi.labels, ["予約APIの修正｜repo"]);
   assertEquals(pi.tabLabels, ["⚪ 待機中｜予約APIの修正"]);
   await pi.emit("agent_start", {});
   assertEquals(pi.tabLabels.at(-1), "🟢 作業中｜予約APIの修正");
@@ -298,7 +298,7 @@ test("refreshes the current status tab when the name changes", async () => {
   await pi.start();
   await pi.emit("agent_start", {});
   await pi.setName("repo｜new-task");
-  assertEquals(pi.labels.at(-1), "repo");
+  assertEquals(pi.labels.at(-1), "new-task｜repo");
   assertEquals(pi.tabLabels.at(-1), "🟢 作業中｜new-task");
 });
 
@@ -311,14 +311,14 @@ test("clears a previous task on a nameless session start", async () => {
   assertEquals(pi.tabLabels.at(-1), "⚪ 待機中");
 });
 
-test("uses the full name when either split part is empty or no separator exists", async () => {
+test("shows the full name on the tab when the task is empty or no separator exists", async () => {
   const pi = createPi();
   pi.state.name = "  old-task  ";
   await pi.start();
   assertEquals(pi.labels, ["old-task"]);
   assertEquals(pi.tabLabels, ["⚪ 待機中｜old-task"]);
   await pi.setName("repo｜ ");
-  assertEquals(pi.labels.at(-1), "repo");
+  assertEquals(pi.labels.at(-1), "repo｜");
   assertEquals(pi.tabLabels.at(-1), "⚪ 待機中｜repo｜");
 });
 

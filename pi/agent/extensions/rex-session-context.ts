@@ -38,17 +38,19 @@ export default function rexSessionContext(pi: ExtensionAPI) {
   let renameQueue = Promise.resolve();
   let sessionName: string | undefined;
 
-  const splitName = (name: string) => {
-    const separator = name.indexOf("｜");
-    if (separator < 0) return { repo: name.trim(), task: name.trim() };
-    const repo = name.slice(0, separator).trim();
-    const task = name.slice(separator + 1).trim();
-    return { repo: repo || name.trim(), task: task || name.trim() };
+  const taskOf = (name: string) =>
+    name.slice(name.indexOf("｜") + 1).trim() || name.trim();
+  // Rex cuts off long labels, so the task comes before the repo.
+  const sessionLabel = (name: string) => {
+    const repo = name.slice(0, Math.max(name.indexOf("｜"), 0)).trim();
+    const task = taskOf(name);
+    if (!repo || task === name.trim()) return name.trim();
+    return `${task}｜${repo}`;
   };
   const tabLabel = () => {
     if (activeTitle) return `🟢 ${activeTitle}`;
     if (!sessionName) return currentStatus;
-    return `${currentStatus}｜${splitName(sessionName).task}`;
+    return `${currentStatus}｜${taskOf(sessionName)}`;
   };
 
   const runRex = async (args: string[], timeout = 5000) => {
@@ -138,7 +140,7 @@ export default function rexSessionContext(pi: ExtensionAPI) {
     await rememberWindow();
     await renameTab(tabLabel());
     registerTitleTool();
-    if (sessionName) await renameRex(splitName(sessionName).repo);
+    if (sessionName) await renameRex(sessionLabel(sessionName));
     const rexGuide = await runRex([
       "__internal",
       "session-start",
@@ -152,7 +154,7 @@ export default function rexSessionContext(pi: ExtensionAPI) {
   pi.on("session_info_changed", async (event, ctx) => {
     if (!isRexTerminal(ctx)) return;
     sessionName = typeof event.name === "string" ? event.name : undefined;
-    if (sessionName) await renameRex(splitName(sessionName).repo);
+    if (sessionName) await renameRex(sessionLabel(sessionName));
     await renameTab(tabLabel());
   });
   pi.on("agent_start", async (_event, ctx) => {
