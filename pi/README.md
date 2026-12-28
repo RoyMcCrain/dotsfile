@@ -175,7 +175,7 @@ To move to a new model version, update `model-roles.json` (role model IDs,
 `reviewLevels` tier models, and role labels). Skills pick it up immediately because
 `run_pi_review.sh --role ROLE` resolves Pi models through the same catalog.
 Parallel-review tiers resolve with `--review-level N` as two `pi` backend rows
-(`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Sonnet :high;
+(`backend<TAB>model<TAB>initial<TAB>retry`). L1 uses Codex Astra :xhigh + Opus :high;
 L2 uses Astra :max + Fable :max. Catalog is the sole source of exact model IDs.
 Claude roles use the virtual `claude-code/claude-{fable,opus,sonnet,haiku}-latest`
 models from `extensions/claude-latest.ts`, which route each request to the newest

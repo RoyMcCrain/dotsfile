@@ -905,9 +905,9 @@ EOF
 			claude="${claude%%$'	'*}"
 			case "$level" in
 			1)
-				[ "$codex" = "openai/gpt-astra-latest:xhigh" ] && [ "$claude" = "claude-code/claude-sonnet-latest:high" ]
+				[ "$codex" = "openai/gpt-astra-latest:xhigh" ] && [ "$claude" = "claude-code/claude-opus-latest:high" ]
 				[ "${lines[0]}" = "$(printf 'pi\topenai/gpt-astra-latest:xhigh\t600\t600')" ]
-				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-sonnet-latest:high\t600\t600')" ]
+				[ "${lines[1]}" = "$(printf 'pi\tclaude-code/claude-opus-latest:high\t600\t600')" ]
 				;;
 			2)
 				[ "$codex" = "openai/gpt-astra-latest:max" ] && [ "$claude" = "claude-code/claude-fable-latest:max" ]

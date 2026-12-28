@@ -56,7 +56,7 @@
         "pi": "openai/gpt-astra-latest:xhigh"
       },
       {
-        "pi": "claude-code/claude-sonnet-latest:high"
+        "pi": "claude-code/claude-opus-latest:high"
       }
     ],
     "2": [

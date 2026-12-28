@@ -7,7 +7,7 @@ description: Codex と Claude の固定2 reviewer（Pi headless）を2段階で�
 
 L1/L2 のみで Codex + Claude の固定2 reviewer を `model-roles.json` の `reviewLevels` catalog から解決し、秘密検査済み patch/chunk を並行レビューする。Claude と OpenAI は review / implementation を担当し、Grok は research 専用。model ID の正本は catalog のみ。API key と runtime caller は parallel 経路に含めない。単体 reviewer skill は明示時のみ使う。
 
-未指定および `--level auto` は offline L1 alias で、自動判断ではない。明示 level は 1/2 のみ（3..5 は拒否）。L1 は Codex Astra :xhigh + Sonnet :high、L2 は Astra :max + Fable :max。正確な model ID は catalog にのみ記載する。
+未指定および `--level auto` は offline L1 alias で、自動判断ではない。明示 level は 1/2 のみ（3..5 は拒否）。L1 は Codex Astra :xhigh + Opus :high、L2 は Astra :max + Fable :max。正確な model ID は catalog にのみ記載する。
 
 各 run で [security-review](../security-review/SKILL.md) の共通セキュリティ指示と静的 prompt supplement を適用する。通常レビューは correctness/security/回帰/設計/テスト不足を維持し、明示的 security review だけ観点を security に絞る。supplement を読むことは新 workflow 起動ではない。既存 workflow では preflight/init を繰り返さず同じ run の prompt に適用する。
 
@@ -225,7 +225,7 @@ if ((failures > 0)); then
 fi
 ```
 
-Rex内のPiから実行すると、実行ごとに`astra｜レビュー`や`sonnet｜レビュー`のように、モデル名を先頭に付けたタブが開く。フォーカスは移らず、経過時間、試行番号、進捗、レビュー本文、終了状態が順次表示される。プロンプトや思考の本文は表示しない。レビュー本文は従来どおり`logs/`に保存される。`PI_REX_TASK_TABS=0`で別タブを無効にできる。
+Rex内のPiから実行すると、実行ごとに`astra｜レビュー`や`opus｜レビュー`のように、モデル名を先頭に付けたタブが開く。フォーカスは移らず、経過時間、試行番号、進捗、レビュー本文、終了状態が順次表示される。プロンプトや思考の本文は表示しない。レビュー本文は従来どおり`logs/`に保存される。`PI_REX_TASK_TABS=0`で別タブを無効にできる。
 
 `run_pi_review.sh` は Bash 5 以上を必要とする。Pi runner は一時設定で retry を止め、CLI で skill / context / extension / tools を無効化した patch-only を強制する。`claude-code/*` モデルのみ pi-claude-code 拡張だけを `-e` で読み込む（Claude サブスク枠を消費）。この経路の Claude Code 子プロセスは拡張側が `--tools ""`・`--setting-sources ""`・`--strict-mcp-config`・CLAUDE.md/auto-memory 無効で起動する（pin した commit で確認）。拡張が無い場合は `pi update --extensions` で pin 済み commit を復元する。各 Pi backend に `--events-log logs/<execution-id>.events.jsonl` を渡す（`bun` + `jq` 必須）。
 
