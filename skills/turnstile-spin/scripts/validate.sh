@@ -50,7 +50,7 @@ unset CLOUDFLARE_API_TOKEN
   exit 1
 }
 
-for command_name in curl jq python3; do
+for command_name in curl jq; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "validate: $command_name is required" >&2
     exit 1
@@ -75,8 +75,8 @@ if [[ -z "$WIDGET_SECRET" || "$WIDGET_SECRET" =~ [[:space:]] ]]; then
   exit 1
 fi
 
-ACCOUNT_ENCODED="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ACCOUNT_ID")"
-SITEKEY_ENCODED="$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SITEKEY")"
+ACCOUNT_ENCODED="$(jq -rn --arg v "$ACCOUNT_ID" '$v|@uri')"
+SITEKEY_ENCODED="$(jq -rn --arg v "$SITEKEY" '$v|@uri')"
 
 if ! WIDGET_RESPONSE="$(
   printf 'header = "Authorization: Bearer %s"\n' "$API_TOKEN" |
@@ -100,7 +100,7 @@ if ! printf '%s' "$WIDGET_RESPONSE" | jq -e --arg sitekey "$SITEKEY" --argjson e
   exit 1
 fi
 
-if ! WIDGET_API_SECRET="$(printf '%s' "$WIDGET_RESPONSE" | jq -er '.result.secret | select(type == "string" and test("^\\S+$"))')"; then
+if ! WIDGET_API_SECRET="$(printf '%s' "$WIDGET_RESPONSE" | jq -er '.result.secret | select(type == "string" and test("\\A\\S+\\z"))')"; then
   echo "validate: widget metadata did not include a valid secret" >&2
   exit 1
 fi
@@ -113,7 +113,7 @@ unset WIDGET_RESPONSE
 
 if ! SITEVERIFY_RESPONSE="$(
   printf '%s' "$WIDGET_SECRET" |
-    python3 -I -c 'import sys,urllib.parse; print(urllib.parse.urlencode({"secret":sys.stdin.read(),"response":"XXXX.DUMMY.TOKEN.XXXX"}),end="")' |
+    jq -Rsj '"secret=\(@uri)&response=XXXX.DUMMY.TOKEN.XXXX"' |
     curl --disable --fail --silent --show-error \
       "https://challenges.cloudflare.com/turnstile/v0/siteverify" \
       -H "Content-Type: application/x-www-form-urlencoded" \

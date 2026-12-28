@@ -3,9 +3,9 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
-if [[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" && "${1:-}" != --help && "${1:-}" != -h ]] && command -v python3 >/dev/null 2>&1 && command -v rex >/dev/null 2>&1; then
+if [[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" && "${1:-}" != --help && "${1:-}" != -h ]] && command -v bun >/dev/null 2>&1 && command -v rex >/dev/null 2>&1; then
 	export REX_TASK_LOG=events
-	exec python3 -I "$SCRIPT_DIR/../../../scripts/rex_task_tab.py" --label '実装｜impl' -- "$BASH" "$SCRIPT_DIR/run_impl.sh" "$@"
+	exec bun --config=/dev/null --no-env-file --no-install run "$SCRIPT_DIR/../../../scripts/rex_task_tab.ts" --label '実装｜impl' -- "$BASH" "$SCRIPT_DIR/run_impl.sh" "$@"
 fi
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/../../../scripts/model-tab-name.sh"

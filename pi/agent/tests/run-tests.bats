@@ -14,7 +14,7 @@ setup() {
 	RUN_BASH=$BASH
 	mkdir -p "$STUB_BIN" "$TEST_REPO/scripts" "$TEST_REPO/pi/agent/tests" \
 		"$TEST_REPO/pi/agent/node_modules/.bin" "$TEST_REPO/fish/tests"
-	for suite in parallel-review implementation-report review-report review-model-eval impl; do
+	for suite in parallel-review implementation-report review-report review-model-eval impl first-reader; do
 		mkdir -p "$TEST_REPO/skills/$suite/tests"
 		: >"$TEST_REPO/skills/$suite/tests/sample_test.ts"
 	done
@@ -112,7 +112,7 @@ assert_private_dirs_cleaned() {
 	[ "$(<"$caller_tmp/sentinel")" = keep ]
 	[ "$(<"$caller_agent/sentinel")" = keep ]
 	if rg -Fqx "TMPDIR:$caller_tmp" "$BUN_LOG" || rg -Fqx "PI_CODING_AGENT_DIR:$caller_agent" "$BUN_LOG" || rg -q 'caller-secret' "$BUN_LOG"; then false; fi
-	[ "$(rg -c '^PRIVATE_DIRS_EXIST:0$' "$BUN_LOG")" -eq 6 ]
+	[ "$(rg -c '^PRIVATE_DIRS_EXIST:0$' "$BUN_LOG")" -eq 7 ]
 	assert_private_dirs_cleaned
 }
 
@@ -140,7 +140,7 @@ EOF
 	run_copied_run_tests
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"FAILED: node test (pi/agent *.node.test.mjs)"* ]]
-	[ "$(rg -c '^ARGS:.*skills/' "$BUN_LOG")" -eq 5 ]
+	[ "$(rg -c '^ARGS:.*skills/' "$BUN_LOG")" -eq 6 ]
 	[ -s "$BATS_LOG" ]
 }
 

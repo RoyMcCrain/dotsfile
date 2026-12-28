@@ -61,11 +61,11 @@ parse_args() {
 
 main() {
 	parse_args "$@"
-	if [[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" ]] && command -v python3 >/dev/null 2>&1 && command -v rex >/dev/null 2>&1; then
+	if [[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" ]] && command -v bun >/dev/null 2>&1 && command -v rex >/dev/null 2>&1; then
 		local script_dir helper
 		script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
-		helper=$(cd "$script_dir/../../../scripts" && pwd -P)/rex_task_tab.py
-		exec python3 -I "$helper" --label 'Web検索｜agy' -- "$BASH" "$script_dir/agy-url-search.sh" "$@"
+		helper=$(cd "$script_dir/../../../scripts" && pwd -P)/rex_task_tab.ts
+		exec bun --config=/dev/null --no-env-file --no-install run "$helper" --label 'Web検索｜agy' -- "$BASH" "$script_dir/agy-url-search.sh" "$@"
 	fi
 
 	local model timeout prompt response trimmed temp_file='' url effective

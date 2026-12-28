@@ -16,6 +16,9 @@
     "../../skills/review-model-eval/scripts/**/*.ts",
     "../../skills/review-model-eval/tests/**/*.ts",
     "../../skills/impl/scripts/**/*.ts",
-    "../../skills/impl/tests/**/*.ts"
+    "../../skills/impl/tests/**/*.ts",
+    "../../skills/first-reader/scripts/**/*.ts",
+    "../../skills/first-reader/tests/**/*.ts",
+    "../../scripts/*.ts"
   ]
 }

@@ -211,24 +211,24 @@ Use this flow when the prompt says the widget is already created and provides on
      : "${SECRET_NAME:?SECRET_NAME is required}"
      : "${WORKER_NAME:?WORKER_NAME is required}"
 
-     project_root="$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$PROJECT_ROOT")"
-     wrangler_bin="$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WRANGLER_BIN")"
+     project_root="$(realpath -- "$PROJECT_ROOT")"
+     wrangler_bin="$(realpath -- "$WRANGLER_BIN")"
      [[ "$wrangler_bin" = /* && -x "$wrangler_bin" ]]
      if [[ "$wrangler_bin" == "$project_root" || "$wrangler_bin" == "$project_root/"* ]]; then
        exit 1
      fi
 
-     actual_version="$(
-       "$wrangler_bin" --version |
-         python3 -I -c 'import re,sys; m=re.search(r"\b(\d+\.\d+\.\d+)\b", sys.stdin.read()); print(m.group(1) if m else "")'
-     )"
-     [[ "$actual_version" == "$WRANGLER_VERSION" ]]
-     python3 -I -c 'import sys; v=tuple(map(int,sys.argv[1].split("."))); raise SystemExit(0 if v >= (4,109,0) else 1)' "$actual_version"
+     version_output="$("$wrangler_bin" --version 2>/dev/null)" || exit 1
+     [[ "$version_output" =~ (^|[^0-9A-Za-z_])([0-9]+\.[0-9]+\.[0-9]+)([^0-9A-Za-z_]|$) ]] || exit 1
+     actual_version="${BASH_REMATCH[2]:-}"
+     [[ "$actual_version" == "$WRANGLER_VERSION" ]] || exit 1
+     IFS=. read -r v_major v_minor _ <<<"$actual_version"
+     (( 10#$v_major > 4 || (10#$v_major == 4 && 10#$v_minor >= 109) )) || exit 1
 
      export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT_ID"
      target_args=(--name "$WORKER_NAME")
      if [[ -n "${WRANGLER_CONFIG:-}" ]]; then
-       WRANGLER_CONFIG="$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WRANGLER_CONFIG")"
+       WRANGLER_CONFIG="$(realpath -- "$WRANGLER_CONFIG")"
        target_args+=(--config "$WRANGLER_CONFIG")
      fi
      if [[ -n "${WRANGLER_ENV:-}" ]]; then
@@ -247,7 +247,7 @@ Use this flow when the prompt says the widget is already created and provides on
                (["no_clearance", "interactive", "managed", "jschallenge"] | index($widget.clearance_level) != null) and
                (($widget.domains | type) == "array") and
                (($widget.secret | type) == "string") and
-               ($widget.secret | test("^\\S+$")) and
+               ($widget.secret | test("\\A\\S+\\z")) and
                (all($expected[]; . as $domain | $widget.domains | index($domain) != null))
              )
            | $widget.secret
@@ -255,11 +255,11 @@ Use this flow when the prompt says the widget is already created and provides on
      )"
 
      if ! printf '%s' "$secret" |
-       python3 -I -c 'import sys,urllib.parse; print(urllib.parse.urlencode({"secret":sys.stdin.read(),"response":"XXXX.DUMMY.TOKEN.XXXX"}),end="")' |
+       jq -Rsj '"secret=\(@uri)&response=XXXX.DUMMY.TOKEN.XXXX"' |
        curl --disable -sS "https://challenges.cloudflare.com/turnstile/v0/siteverify" \
          -H "Content-Type: application/x-www-form-urlencoded" \
          --data-binary @- |
-       python3 -I -c 'import json,sys; d=json.load(sys.stdin); c=d.get("error-codes") or []; raise SystemExit(0 if d.get("success") is False and "invalid-input-response" in c and "invalid-input-secret" not in c else 1)'
+       jq -es 'length == 1 and (.[0] | (.success == false) and ((.["error-codes"] | type) == "array") and ((.["error-codes"] | index("invalid-input-response")) != null) and ((.["error-codes"] | index("invalid-input-secret")) == null))' >/dev/null
      then
        unset secret
        exit 1

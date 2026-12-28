@@ -48,17 +48,17 @@ ORG=$(curl -s -X POST "https://api.clerk.com/v1/organizations" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d "{\"name\": \"Acme Corp\", \"created_by\": \"$USER_ID\"}")
-echo "$ORG" | python3 -c "import sys,json; d=json.load(sys.stdin); print(json.dumps(d, indent=2))"
+echo "$ORG" | jq .
 
 # Step 2 — Extract org ID
-ORG_ID=$(echo "$ORG" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+ORG_ID=$(echo "$ORG" | jq -er '.id') || exit 1
 
 # Step 3 — Invite member with role
 curl -s -X POST "https://api.clerk.com/v1/organizations/${ORG_ID}/invitations" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d "{\"email_address\": \"user@example.com\", \"role\": \"org:admin\"}" \
-  | python3 -c "import sys,json; print(json.dumps(json.load(sys.stdin), indent=2))"
+  | jq .
 ```
 
 **Roles:** use `"org:admin"` or `"org:member"` (always prefix with `org:`).
@@ -102,7 +102,7 @@ curl -s -X PATCH "https://api.clerk.com/v1/users/${USER_ID}" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d '{"public_metadata": {"plan": "pro", "onboarded": true}}' \
-  | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Updated user {d[\"id\"]}: public_metadata={d.get(\"public_metadata\")}')"
+  | jq -er 'if .id then "Updated user \(.id): public_metadata=\(.public_metadata)" else error(tojson) end'
 ```
 
 **SDK equivalent:**
@@ -125,16 +125,7 @@ await clerkClient.users.updateUser(userId, {
 ```bash
 curl -s "https://api.clerk.com/v1/users?limit=100&offset=0&order_by=-created_at&created_at=gt:$(date -d '7 days ago' +%s 2>/dev/null || date -v-7d +%s)000" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY" \
-  | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-if isinstance(data, list):
-    print(f'Found {len(data)} users:')
-    for u in data:
-        print(f'  {u[\"id\"]}: {u.get(\"email_addresses\", [{}])[0].get(\"email_address\", \"no email\")}')
-else:
-    print(json.dumps(data, indent=2))
-"
+  | jq -r 'if type == "array" then ("Found \(length) users:", (.[] | "  \(.id): \(.email_addresses[0].email_address // "no email")")) else . end'
 ```
 
 ### Delete user (confirm required)
@@ -143,7 +134,7 @@ else:
 # ONLY run after explicit user confirmation
 curl -s -X DELETE "https://api.clerk.com/v1/users/${USER_ID}" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY" \
-  | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'Deleted: {d}')"
+  | jq -er '"Deleted: \(.)"'
 ```
 
 ---
@@ -230,7 +221,7 @@ curl -s -X DELETE "https://api.clerk.com/v1${PATH}" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY"
 ```
 
-**After getting the response:** Parse and display it clearly. Use `python3 -c "import sys,json; data=json.load(sys.stdin); print(json.dumps(data, indent=2))"` to pretty-print JSON. Extract key fields (id, email, name, etc.) and summarize them for the user.
+**After getting the response:** Parse and display it clearly. Use `jq .` to pretty-print JSON. Extract key fields (id, email, name, etc.) and summarize them for the user.
 
 ---
 
@@ -411,16 +402,7 @@ curl -s https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/${versio
 ```bash
 RESPONSE=$(curl -s "https://api.clerk.com/v1/users?limit=10" \
   -H "Authorization: Bearer $CLERK_SECRET_KEY")
-echo "$RESPONSE" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-if isinstance(data, list):
-    print(f'Found {len(data)} users:')
-    for u in data:
-        print(f'  {u[\"id\"]}: {u.get(\"email_addresses\", [{}])[0].get(\"email_address\", \"no email\")}')
-else:
-    print(json.dumps(data, indent=2))
-"
+echo "$RESPONSE" | jq -r 'if type == "array" then ("Found \(length) users:", (.[] | "  \(.id): \(.email_addresses[0].email_address // "no email")")) else . end'
 ```
 
 ## See Also

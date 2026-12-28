@@ -1,6 +1,6 @@
 /**
  * Readable Pi progress for Rex task tabs. Lines go to the tab fd that
- * rex_task_tab.py passes in REX_TASK_LOG_FD. Writes are best effort.
+ * rex_task_tab.ts passes in REX_TASK_LOG_FD. Writes are best effort.
  * Display uses parsed Pi records only; it never returns or logs raw data.
  */
 

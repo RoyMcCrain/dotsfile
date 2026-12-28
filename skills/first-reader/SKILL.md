@@ -2,12 +2,12 @@
 name: first-reader
 description: 下書きを想定読者の目線で読む模擬ベータリーディングの依頼に使う skill。たとえば「この下書きを想定読者の目線で読んで、どこで離脱するか教えて」「模擬読者に読ませて伝わり方を確認して」のような自然な依頼で選ぶ。skill 名や /skill 指定は不要。実際の人間の反応ではない。コードレビュー、事実確認、文章の書き直しには使わない。
 disable-model-invocation: false
-compatibility: Python helpers use Python 3 stdlib and make no external network access. This says nothing about the host LLM, which may have external access.
+compatibility: Helpers are TypeScript run with Bun, with no dependencies, and make no external network access. This says nothing about the host LLM, which may have external access.
 ---
 
 # first-reader
 
-下書きへの模擬ベータリーディングを求める自然言語の依頼で使う。skill 名やスラッシュコマンドの指定は不要。Python helpers はローカル・オフラインだが、入力文書を処理するホスト LLM に外部アクセスがあれば、その内容がマシン外へ送られる可能性がある。実際の人間によるテストでも、翌日の実際の記憶測定でもない。
+下書きへの模擬ベータリーディングを求める自然言語の依頼で使う。skill 名やスラッシュコマンドの指定は不要。Bun で動く TypeScript の helpers はローカル・オフラインだが、入力文書を処理するホスト LLM に外部アクセスがあれば、その内容がマシン外へ送られる可能性がある。実際の人間によるテストでも、翌日の実際の記憶測定でもない。
 
 Readers before you publish.
 
@@ -44,7 +44,7 @@ else in this file is machinery, and machinery stays invisible.
 - **The readers can be consulted.** "ask S what would have convinced
   her", "ask the skimmer what would have made them open it", "ask
   everyone whether they noticed the retention example". Run
-  `scripts/ask.py <run-dir> <reader> "<question>"`, hand each bundle to
+  `scripts/ask.ts <run-dir> <reader> "<question>"`, hand each bundle to
   a fresh subagent, and relay the answer in the reader's voice, by
   initial, in under 150 words. Readers answer from their own reading
   log, never from a fresh look at the text, and they never propose
@@ -86,8 +86,11 @@ reading step through fresh subagents and say so in the report. Your own
 full-text read happens once, at step 6, after all reader experiments are
 done.
 
-All scripts are stdlib Python, offline, no dependencies:
-`python3 scripts/<name>.py`. Keep every run's files in a `.first-reader/`
+All scripts are TypeScript for Bun, offline, with no dependencies beyond Bun:
+`bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/<name>.ts`.
+The flags stop Bun from running a `bunfig.toml` or loading a `.env` in the
+draft's directory. Commands below are shortened to `<name>.ts`; always run,
+and hand to readers, the full form with an absolute path. Keep every run's files in a `.first-reader/`
 directory next to the draft, never in a session scratch directory:
 scratch gets wiped between sessions, and "again" in a tomorrow session
 needs the prior run to compare against. If the draft lives in a git
@@ -144,7 +147,7 @@ results can be compared honestly.
 ## Step 2: The skim gate
 
 Have a fresh subagent playing the skeptical persona run
-`scripts/skim.py <draft>` itself and answer from that view alone; if you
+`scripts/skim.ts <draft>` itself and answer from that view alone; if you
 must run the script, redirect its output straight to a file you never
 open, because the scanner view quotes fragments of the draft and reading
 it contaminates you before the timed reads. It answers: what is this
@@ -159,7 +162,7 @@ No lookahead is enforced by mechanism, not by asking nicely. Start the
 feed in the background BEFORE dispatching any reader:
 
 ```
-python3 scripts/feed.py serve <draft> --run <run-dir> --readers keen,skeptic \
+bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/feed.ts serve <draft> --run <run-dir> --readers keen,skeptic \
   --persona "keen=<one line>" --persona "skeptic=<one line>" \
   --ready-file <run-dir>/feed.json
 ```
@@ -169,13 +172,13 @@ addresses, nothing else; read it and give each reader ONLY its own
 line. A reader's dispatch prompt contains the persona, `export
 READER_FEED=<reader-address>`, and three commands; it never
 contains the draft path, the run directory, or the other reader's
-address. The reader runs `feed.py start`, then reads one passage at a
+address. The reader runs `feed.ts start`, then reads one passage at a
 time, logging honestly at each step with
-`feed.py next --log "needle=<-2..+2> expected... got... <felt notes>"`.
+`feed.ts next --log "needle=<-2..+2> expected... got... <felt notes>"`.
 The needle is the felt reaction: +2 leaning in, 0 neutral, -1 drifting
 or doubting, -2 done. Log skimming the moment it starts. When the
 persona's patience runs out, quit with
-`feed.py quit --log "needle=-2 <why the persona stopped>"`, because
+`feed.ts quit --log "needle=-2 <why the persona stopped>"`, because
 quitting is the single most informative thing a reader does. A reader
 who finishes still records one final line the same way; the transcript
 labels it FINAL rather than QUIT.
@@ -183,20 +186,20 @@ labels it FINAL rather than QUIT.
 The feed releases the next passage only after a real log lands, never
 re-serves anything but the current passage, refuses to advance faster
 than a person could read the passage, and writes nothing of the piece
-to disk until every reader is finished (`feed.py progress --admin
-<admin-address>` shows where they are; `feed.py close --admin ...`
+to disk until every reader is finished (`feed.ts progress --admin
+<admin-address>` shows where they are; `feed.ts close --admin ...`
 flushes early if a reader dies). The reader subagent returns nothing
 of substance; the artifact is the session. Collect it with
-`feed.py transcript <run-dir>/<reader>` after close.
+`feed.ts transcript <run-dir>/<reader>` after close.
 
-If subagents are unavailable, use file mode (`feed.py start <draft>
+If subagents are unavailable, use file mode (`feed.ts start <draft>
 --session <dir>`) yourself under the same rules, before ever opening
 the draft, and disclose that one mind played both reader and reviewer
 (see Adapting to your environment).
 
 ## Step 4: The recall test
 
-Run `scripts/recall.py <session-dir>` for the sympathetic persona's
+Run `scripts/recall.ts <session-dir>` for the sympathetic persona's
 session (and the skeptic's if it finished). Hand the output to a fresh
 subagent with no other context. It answers the quiz from the transcript
 alone: sayback, pointing, peak, ending, center of gravity, one action.
@@ -208,7 +211,7 @@ finding about the piece, not about the reader.
 
 ## Step 5: The trust ledger
 
-Run `scripts/signals.py <draft> --json`, but only after the timed reads
+Run `scripts/signals.ts <draft> --json`, but only after the timed reads
 are complete: its output quotes draft sentences, so reading it earlier
 contaminates you. Read the numbers through the genre: costly signals (checkable numbers, named entities, quotes,
 admissions against interest, first-person experience) buy trust; free
@@ -237,14 +240,14 @@ allowed to be happy.
 
 Save the skim gate's answer as `<run-dir>/skim.txt` and put its verdict
 in the annotations (`skim`). Build the page per `references/room.md`
-(`scripts/room.py`): the draft with the readers' comments beside each
+(`scripts/room.ts`): the draft with the readers' comments beside each
 passage, the skimmer's verdict, the lenses, the strip; no fixes. Publish
 it where you can, or write it beside the run and open it. Deliver per
 the user contract: the friend's report, then the link. Keep the
 Lerman-order report on disk beside the run for anyone who asks.
 
 The readers persist in the run directory. Every later "ask" in the
-session goes through `scripts/ask.py` and a fresh subagent per reader;
+session goes through `scripts/ask.ts` and a fresh subagent per reader;
 never answer for a reader yourself, and never let a reader see the
 draft again: their memory is their log.
 
@@ -269,7 +272,7 @@ findings as slightly softer") and never pretend otherwise. If the draft
 is already in your context (you read it earlier in the session, it was
 pasted, or your harness auto-loaded it), solo mode cannot blind you; do
 the reads anyway as honest role-passes, and weight the mechanical
-signals (quit logic, recall-from-log, signals.py) more heavily than the
+signals (quit logic, recall-from-log, signals.ts) more heavily than the
 needle.
 
 **A place for the page.** With artifact publishing (Claude Code on

@@ -10,7 +10,7 @@ die() {
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SKILL_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 CONVERTER="$SKILL_DIR/scripts/to-markdown.sh"
-FIXTURE_SCRIPT="$SCRIPT_DIR/create_fixtures.py"
+FIXTURE_SCRIPT="$SCRIPT_DIR/create_fixtures.sh"
 
 TEST_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/office-document-reader-test.XXXXXX")
 cleanup() {
@@ -22,11 +22,7 @@ FIXTURE_DIR="$TEST_ROOT/fixture files"
 OUTPUT_DIR="$TEST_ROOT/output files"
 mkdir -p "$FIXTURE_DIR" "$OUTPUT_DIR"
 
-uv run \
-	--with python-docx \
-	--with python-pptx \
-	--with openpyxl \
-	python "$FIXTURE_SCRIPT" "$FIXTURE_DIR" >/dev/null
+bash "$FIXTURE_SCRIPT" "$FIXTURE_DIR" >/dev/null
 
 assert_rg() {
 	local pattern=$1

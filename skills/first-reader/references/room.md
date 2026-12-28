@@ -1,7 +1,7 @@
 # The first-reader page
 
 The review's primary deliverable is a page, not a wall of text: the draft
-with the reading still on it. `scripts/room.py` builds it from the run's
+with the reading still on it. `scripts/room.ts` builds it from the run's
 raw sessions; you feed it curation through one JSON file so the page
 carries a plain-language verdict, the readers' best lines, and the lens
 data from the recall and signals steps.
@@ -9,10 +9,10 @@ data from the recall and signals steps.
 ## Build
 
 ```
-python3 scripts/room.py <run-dir> [--out room.html] [--annotations room-annotations.json]
+bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/room.ts <run-dir> [--out room.html] [--annotations room-annotations.json]
 ```
 
-`<run-dir>` is the directory whose subdirectories are the feed.py
+`<run-dir>` is the directory whose subdirectories are the feed.ts
 sessions. With no annotations the page still works: excerpts are trimmed
 mechanically from the logs, and the memory and trust lenses stay hidden.
 Always write the annotations file; the mechanical fallback is for
@@ -27,7 +27,7 @@ Keep the same file path on rebuilds so a published URL survives.
 Write it after the recall test and your own read, before building:
 
 - `title`: the page title. Always "First read: <the draft's own title>",
-  so the tab says exactly what the page is; room.py defaults to that
+  so the tab says exactly what the page is; room.ts defaults to that
   from the first heading if you omit it.
 - `skim`: the skim gate's decision, `{"commits": false, "said": "<the
   skimmer's own words, two sentences>"}`. It renders at the top, because
@@ -64,9 +64,9 @@ a persona and the log that is that reader's memory, and `skim.txt`
 holds the skimmer's decision. When the author asks a reader something:
 
 ```
-python3 scripts/ask.py <run-dir> skeptic "what would have convinced you at passage 8?"
-python3 scripts/ask.py <run-dir> skim "what would have made you open it?"
-python3 scripts/ask.py <run-dir> all "did you notice the retention example?"
+bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/ask.ts <run-dir> skeptic "what would have convinced you at passage 8?"
+bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/ask.ts <run-dir> skim "what would have made you open it?"
+bun --config=/dev/null --no-env-file --no-install <skill-dir>/scripts/ask.ts <run-dir> all "did you notice the retention example?"
 ```
 
 Hand each printed bundle to a fresh subagent and relay the answer in the

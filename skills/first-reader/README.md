@@ -14,8 +14,9 @@ npx skills add https://github.com/Shubhamsaboo/awesome-llm-apps/tree/main/agent_
 
 The [skills CLI](https://skills.sh) installs the folder for compatible
 coding agents. You can also copy this directory into an agent's skills
-directory. Everything inside is Markdown and stdlib Python. It runs
-offline, has no dependencies, and sends nothing off your machine.
+directory. Everything inside is Markdown and TypeScript for
+[Bun](https://bun.sh). It runs offline, has no dependencies beyond Bun,
+and sends nothing off your machine.
 
 ## Use
 
@@ -66,13 +67,13 @@ draft stays with you.
 ## Verify
 
 ```bash
-python3 agent_skills/evals/first-reader/test_first_reader.py
+bun --config=/dev/null --no-env-file --no-install test skills/first-reader/tests
 ```
 
-The test builds temporary drafts and checks each part of the skill: the
-skim view, the served feed (no text written to disk, reading speed
-enforced, one token per reader), the memory quiz, the trust signals, the
-reader consult, and the page. The behavior spec is in
+The tests cover the served feed (one passage at a time, refusals for fast
+or short logs, state written on close), file mode with a Japanese draft,
+the page's escaping, and the skim view and trust signals on a small draft.
+The behavior spec is in
 [`agent_skills/evals/first-reader/`](../evals/first-reader/). Run each
 prompt in `evals.json` in a fresh session with the skill installed and
 check the listed expectations. `trigger-cases.json` lists when the skill
@@ -90,14 +91,21 @@ first-reader/
 |   |-- report.md
 |   |-- room.md
 |   `-- interview.md
-`-- scripts/
-    |-- skim.py
-    |-- feed.py
-    |-- recall.py
-    |-- signals.py
-    |-- ask.py
-    |-- room.py
-    `-- room_template.html
+|-- scripts/
+|   |-- skim.ts
+|   |-- feed.ts
+|   |-- recall.ts
+|   |-- signals.ts
+|   |-- ask.ts
+|   |-- room.ts
+|   |-- lib.ts
+|   `-- room_template.html
+`-- tests/
+    |-- support.ts
+    |-- served_feed_test.ts
+    |-- file_mode_test.ts
+    |-- room_test.ts
+    `-- skim_signals_test.ts
 ```
 
 Part of [awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps).

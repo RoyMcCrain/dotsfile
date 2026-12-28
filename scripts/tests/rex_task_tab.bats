@@ -8,25 +8,34 @@ setup() {
 	mkdir -p "$TMP"
 	export PATH="$TMP:$PATH" REX_CALL="$TMP/call" REX_BLOCK='parent:block'
 	export WORKER_OUT="$TMP/worker.out" WORKER_ERR="$TMP/worker.err"
-}
-
-@test "bridge dispatches exact argv and streams separate output" {
-	cat >"$TMP/fixture.py" <<'PY'
-import os, sys
-print("out:" + sys.argv[1])
-print("err", file=sys.stderr)
-print("block=" + os.environ["REX_BLOCK"])
-PY
+	BRIDGE=(bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts")
 	cat >"$TMP/rex" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >"$REX_CALL"
 while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
 shift
-REX_BLOCK='block:child' nohup "$@" >/dev/null 2>&1 </dev/null &
+# Like rex window new, return before the worker asks for the job.
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex"
-	run python3 "$ROOT/scripts/rex_task_tab.py" --label '実装｜impl' -- "$(command -v python3)" "$TMP/fixture.py" 'space and "quote"'
+}
+
+teardown() {
+	if [[ -s "$TMP/sleep.pid" ]]; then
+		kill "$(cat "$TMP/sleep.pid")" 2>/dev/null || true
+	fi
+}
+
+@test "bridge dispatches exact argv and streams separate output" {
+	cat >"$TMP/fixture.sh" <<'SH'
+#!/usr/bin/env bash
+printf 'out:%s\n' "$1"
+printf 'err\n' >&2
+printf 'block=%s\n' "$REX_BLOCK"
+SH
+	chmod +x "$TMP/fixture.sh"
+	run "${BRIDGE[@]}" --label '実装｜impl' -- "$BASH" "$TMP/fixture.sh" 'space and "quote"'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'out:space and "quote"'* ]]
 	[[ "$output" == *'err'* ]]
@@ -41,18 +50,8 @@ printf 'child stdout\n'
 printf 'child stderr\n' >&2
 exit 7
 SH
-	cat >"$TMP/rex" <<'SH'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >"$REX_CALL"
-while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
-shift
-# Like rex window new, return before the worker asks for the job.
-REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
-exit 0
-SH
-	chmod +x "$TMP/rex" "$TMP/child"
-	export REX_CALL="$TMP/call"
-	run --separate-stderr python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" banned-query-token
+	chmod +x "$TMP/child"
+	run --separate-stderr "${BRIDGE[@]}" --label 'Web検索｜agy' -- "$TMP/child" banned-query-token
 	[ "$status" -eq 7 ]
 	[ "$output" = 'child stdout' ]
 	[ "$stderr" = 'child stderr' ]
@@ -67,7 +66,7 @@ printf 'called\n' >>"$REX_CALL"
 exit 9
 SH
 	chmod +x "$TMP/rex"
-	REX_CALL="$TMP/calls" run --separate-stderr python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- /bin/true
+	REX_CALL="$TMP/calls" run --separate-stderr "${BRIDGE[@]}" --label 'Web検索｜agy' -- /bin/true
 	[ "$status" -eq 9 ]
 	[ "$stderr" = 'rex window new failed (exit 9)' ]
 	[ "$(wc -l <"$TMP/calls")" -eq 1 ]
@@ -80,43 +79,27 @@ printf 'called\n' >>"$REX_CALL"
 kill -TERM "$$"
 SH
 	chmod +x "$TMP/rex"
-	REX_CALL="$TMP/calls" run --separate-stderr python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- /bin/true
+	REX_CALL="$TMP/calls" run --separate-stderr "${BRIDGE[@]}" --label 'Web検索｜agy' -- /bin/true
 	[ "$status" -eq 143 ]
 	[ "$stderr" = 'rex window new failed (exit 143)' ]
 	[ "$(wc -l <"$TMP/calls")" -eq 1 ]
 }
 
 @test "worker reports a safe diagnostic when its command cannot start" {
-	cat >"$TMP/rex" <<'SH'
-#!/usr/bin/env bash
-while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
-shift
-REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
-exit 0
-SH
-	chmod +x "$TMP/rex"
-	run -127 --separate-stderr python3 "$ROOT/scripts/rex_task_tab.py" --label safe-label -- "$TMP/missing-command" secret-argument
+	run -127 --separate-stderr "${BRIDGE[@]}" --label safe-label -- "$TMP/missing-command" secret-argument
 	[ "$status" -eq 127 ]
 	[ "$stderr" = 'OSError: command could not start' ]
 	[[ ! -s "$WORKER_OUT" && ! -s "$WORKER_ERR" ]]
 }
 
 @test "parent cancellation stops a helper's TERM-ignoring grandchild" {
-	cat >"$TMP/rex" <<'SH'
+	cat >"$TMP/helper.sh" <<'SH'
 #!/usr/bin/env bash
-while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
-shift
-REX_BLOCK=block:child nohup "$@" >/dev/null 2>&1 </dev/null &
-exit 0
+bash -c 'trap "" TERM; printf "%s" "$$" >"$1"; while :; do sleep 1; done' _ "$1" &
+while :; do sleep 1; done
 SH
-	cat >"$TMP/helper.py" <<'PY'
-import subprocess, sys, time
-child = subprocess.Popen([sys.executable, "-c", "import os,signal,sys,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(30)", sys.argv[1]])
-while True:
-    time.sleep(1)
-PY
-	chmod +x "$TMP/rex"
-	python3 "$ROOT/scripts/rex_task_tab.py" --label safe-label -- "$(command -v python3)" "$TMP/helper.py" "$TMP/grandchild.pid" &
+	chmod +x "$TMP/helper.sh"
+	"${BRIDGE[@]}" --label safe-label -- "$BASH" "$TMP/helper.sh" "$TMP/grandchild.pid" &
 	parent=$!
 	for _ in {1..100}; do
 		[[ -s "$TMP/grandchild.pid" ]] && break
@@ -135,6 +118,65 @@ PY
 	fi
 }
 
+@test "large binary stdout arrives complete and keeps the exit code" {
+	cat >"$TMP/large.sh" <<'SH'
+#!/usr/bin/env bash
+head -c 1048576 /dev/urandom | tee "$1"
+exit 3
+SH
+	chmod +x "$TMP/large.sh"
+	export OUT="$TMP/large.out"
+	run timeout 30 bash -c '"$@" >"$OUT"' _ "${BRIDGE[@]}" --label 'Web検索｜agy' -- "$BASH" "$TMP/large.sh" "$TMP/expected"
+	[ "$status" -eq 3 ]
+	[ "$(wc -c <"$OUT" | tr -d ' ')" -eq 1048576 ]
+	cmp "$TMP/expected" "$OUT"
+}
+
+@test "background grandchild holding stdout does not hang the parent" {
+	cat >"$TMP/background.sh" <<'SH'
+#!/usr/bin/env bash
+sleep 30 &
+printf '%s' "$!" >"$1"
+printf 'done\n'
+SH
+	chmod +x "$TMP/background.sh"
+	run timeout 20 "${BRIDGE[@]}" --label safe-label -- "$BASH" "$TMP/background.sh" "$TMP/sleep.pid"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *done* ]]
+}
+
+@test "slow reader still receives output left after the child exits" {
+	export OUT="$TMP/slow.count"
+	run timeout 30 bash -o pipefail -c '"$@" | { sleep 3; wc -c >"$OUT"; }' _ "${BRIDGE[@]}" --label safe-label -- head -c 800000 /dev/zero
+	[ "$status" -eq 0 ]
+	[ "$(tr -d ' ' <"$OUT")" -eq 800000 ]
+}
+
+@test "worker that connects before rex returns still runs the command" {
+	sd -F 'exit 0' 'sleep 1' "$TMP/rex"
+	run timeout 20 "${BRIDGE[@]}" --label safe-label -- echo ran
+	[ "$status" -eq 0 ]
+	[ "$output" = ran ]
+}
+
+@test "interrupting the worker tab stops the command" {
+	sd -F 'exit 0' "echo \"\$!\" >\"$TMP/worker.pid\"" "$TMP/rex"
+	"${BRIDGE[@]}" --label safe-label -- "$BASH" -c 'echo "$$" >"$1"; while :; do sleep 1; done' _ "$TMP/sleep.pid" &
+	parent=$!
+	for _ in {1..100}; do
+		[[ -s "$TMP/sleep.pid" && -s "$TMP/worker.pid" ]] && break
+		sleep 0.05
+	done
+	kill -INT "$(cat "$TMP/worker.pid")"
+	for _ in {1..100}; do
+		kill -0 "$parent" 2>/dev/null || break
+		sleep 0.05
+	done
+	kill "$parent" 2>/dev/null || true
+	run kill -0 "$(cat "$TMP/sleep.pid")"
+	[ "$status" -ne 0 ]
+}
+
 @test "events tab mode passes the tab fd and relays only stderr to the parent" {
 	cat >"$TMP/child" <<'SH'
 #!/usr/bin/env bash
@@ -151,7 +193,7 @@ REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex" "$TMP/child"
-	run --separate-stderr env REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label '実装｜impl' -- "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=events bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label '実装｜impl' -- "$TMP/child"
 	[ "$status" -eq 0 ]
 	[ "$output" = 'plain-stdout' ]
 	[ "$stderr" = 'diag-line' ]
@@ -173,7 +215,7 @@ REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex" "$TMP/child"
-	run bash -c 'REX_TASK_LOG=plain python3 "$1" --label "$2" -- "$3" >"$4" 2>"$5"' _ "$ROOT/scripts/rex_task_tab.py" 'レビュー｜Claude' "$TMP/child" "$TMP/plain.out" "$TMP/plain.err"
+	run bash -c 'REX_TASK_LOG=plain bun --config=/dev/null --no-env-file --no-install run "$1" --label "$2" -- "$3" >"$4" 2>"$5"' _ "$ROOT/scripts/rex_task_tab.ts" 'レビュー｜Claude' "$TMP/child" "$TMP/plain.out" "$TMP/plain.err"
 	[ "$status" -eq 0 ]
 	printf 'plain-out\n' | cmp - "$TMP/plain.out"
 	printf '\033[31mred\033[0m\n' | cmp - "$TMP/plain.err"
@@ -195,7 +237,7 @@ REX_BLOCK=block:child nohup "$@" >&- 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex" "$TMP/child"
-	run --separate-stderr env REX_TASK_LOG=plain python3 "$ROOT/scripts/rex_task_tab.py" --label 'レビュー｜Codex' -- "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=plain bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'レビュー｜Codex' -- "$TMP/child"
 	[ "$status" -eq 0 ]
 	[ "$output" = 'ok-out' ]
 	[ "$stderr" = 'ok-err' ]
@@ -215,19 +257,19 @@ REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex" "$TMP/child"
-	run env REX_TASK_LOG=other python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child"
+	run env REX_TASK_LOG=other bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'Web検索｜agy' -- "$TMP/child"
 	[ "$status" -eq 0 ]
 	[ "$output" = $'fd:unset\nmode:unset' ]
 }
 
 @test "plain tab mode keeps a UTF-8 character split across reads intact" {
-	cat >"$TMP/child" <<'PY'
-#!/usr/bin/env python3
-import os, time
-os.write(1, b"a" * 4097 + b"\xe3")
-time.sleep(0.3)
-os.write(1, b"\x81\x82\n")
-PY
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+head -c 4097 /dev/zero | tr '\0' a
+printf '\xe3'
+sleep 0.3
+printf '\x81\x82\n'
+SH
 	cat >"$TMP/rex" <<'SH'
 #!/usr/bin/env bash
 while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
@@ -236,7 +278,7 @@ REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
 exit 0
 SH
 	chmod +x "$TMP/rex" "$TMP/child"
-	run --separate-stderr env REX_TASK_LOG=plain python3 "$ROOT/scripts/rex_task_tab.py" --label 'レビュー｜Codex' -- "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=plain bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'レビュー｜Codex' -- "$TMP/child"
 	[ "$status" -eq 0 ]
 	[[ "$(cat "$WORKER_OUT")" == *'あ'* ]]
 	[[ "$(cat "$WORKER_OUT")" != *$'\xef\xbf\xbd'* ]]
@@ -248,7 +290,7 @@ SH
 printf 'fd:%s\n' "${REX_TASK_LOG_FD-unset}"
 SH
 	chmod +x "$TMP/child"
-	run env -u REX_BLOCK REX_TASK_LOG_FD=9 REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child"
+	run env -u REX_BLOCK REX_TASK_LOG_FD=9 REX_TASK_LOG=events bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'Web検索｜agy' -- "$TMP/child"
 	[ "$status" -eq 0 ]
 	[ "$output" = 'fd:unset' ]
 }
@@ -273,7 +315,7 @@ SH
 		cat <&3 >"$TMP/slow.err"
 	) &
 	reader=$!
-	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/slow.fifo" && status=0 || status=$?
+	REX_TASK_LOG=events bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/slow.fifo" && status=0 || status=$?
 	wait "$reader"
 	[ "$status" -eq 0 ]
 	head -c 30000 /dev/zero | tr '\0' e >"$TMP/expected"
@@ -299,7 +341,7 @@ SH
 		head -c 1 <&3 >/dev/null
 	) &
 	reader=$!
-	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/closed.fifo" && status=0 || status=$?
+	REX_TASK_LOG=events bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/closed.fifo" && status=0 || status=$?
 	wait "$reader" || true
 	[ "$status" -ne 0 ]
 	[ ! -e "$TMP/child.done" ]
@@ -326,7 +368,7 @@ SH
 		exec sleep 10
 	) >/dev/null 2>&1 &
 	reader=$!
-	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >"$TMP/launcher.out" 2>"$TMP/stuck.fifo" &
+	REX_TASK_LOG=events bun --config=/dev/null --no-env-file --no-install run "$ROOT/scripts/rex_task_tab.ts" --label 'Web検索｜agy' -- "$TMP/child" >"$TMP/launcher.out" 2>"$TMP/stuck.fifo" &
 	launcher=$!
 	for _ in {1..100}; do
 		[[ -e "$TMP/child.exited" ]] && break
