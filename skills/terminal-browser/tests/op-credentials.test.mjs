@@ -40,6 +40,8 @@ test('refuses a different origin without returning the password', async (t) => {
   const result = invoke(env, { type: 'credential.resolve', request: { itemRef: 'entry', url: 'https://other.example/' } });
   assert.equal(JSON.parse(result.stdout).success, false);
   assert.equal(result.stdout.includes('dummy-password'), false);
+  assert.match(JSON.parse(result.stdout).userMessage, /HTTPS.*追加/);
+  assert.equal(result.stdout.includes('other.example'), false);
 });
 
 test('matches a registered URL without a scheme but with a port', async (t) => {
