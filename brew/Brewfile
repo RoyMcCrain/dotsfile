@@ -1,12 +1,14 @@
-tap "nikitabobko/tap"
+tap "arto-app/tap"
+# Password manager that keeps all passwords secure behind one password
+cask "1password"
 # 1Password command-line interface
 cask "1password-cli"
-# AeroSpace is an i3-like tiling window manager for macOS
-cask "nikitabobko/tap/aerospace", trusted: true
 # Tools for building Android applications
 cask "android-studio"
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
+# The Art of Reading Markdown
+cask "arto-app/tap/arto", trusted: true
 # OpenAI's official ChatGPT desktop app
 cask "chatgpt"
 # Group chat software
@@ -17,33 +19,37 @@ cask "claude"
 cask "cleanshot"
 # Clipboard extension app
 cask "clipy"
-# Write, edit, and chat about your code with AI
-cask "cursor"
+# Free app that makes your Internet safer
+cask "cloudflare-warp"
+# Agentic IDE with AI agent command center
+cask "devin-desktop"
 # Collaborative team software
 cask "figma"
-# Terminal emulator that uses platform-native UI and GPU acceleration
-cask "ghostty"
 # Web browser
 cask "google-chrome"
-# Terminal emulator as alternative to Apple's Terminal app
-cask "iterm2"
+# Client for the Google Drive storage service
+cask "google-drive"
+# Native desktop AI assistant from Google
+cask "google-gemini"
+# AI teammates that work across your apps and tools
+cask "grok-bot"
+# Keyboard customiser
+cask "karabiner-elements"
 # Container runtime that runs Docker images in a Linux VM
 cask "kiri"
-# Discover, download, and run local LLMs
-cask "lm-studio"
-# Reverse proxy, secure introspectable tunnels to localhost
-cask "ngrok"
+# Meet, chat, call, and collaborate in just one place
+cask "microsoft-teams"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
-# Toolbox companion for QMK Firmware
-cask "qmk-toolbox"
 # Control your tools with a few keystrokes
 cask "raycast"
+# Terminal multiplexer with persistent sessions
+cask "rex-app"
 # Team communication and collaboration software
 cask "slack"
 # Native GUI tool for relational databases
 cask "tableplus"
-# Open-source code editor
-cask "visual-studio-code"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
 # Multiplayer code editor
 cask "zed"
