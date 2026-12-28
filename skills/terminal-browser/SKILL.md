@@ -18,7 +18,7 @@ terminal-browser ls --all --json | jq -r --arg b "$block" '.browsers[] | select(
 
 起動に数秒かかるので、`key`が返るまで待ちます。以降の操作では必ずその`key`を指定します。省略すると、利用者や別のエージェントのブラウザーを操作する場合があります。
 
-終わったら`terminal-browser action --browser <key> -- done`で操作中の表示を消し、自分が開いたペインだけを`rex block close "$block"`で閉じます。`terminal-browser shutdown`はほかのブラウザーも終了するため使いません。
+終わったら`terminal-browser action --browser <key> done`（`--`は付けません）で操作中の表示を消し、自分が開いたペインだけを`rex block close "$block"`で閉じます。`terminal-browser shutdown`はほかのブラウザーも終了するため使いません。
 
 ## 読み取る、操作する
 
@@ -64,9 +64,28 @@ terminal-browser action --browser <key> -- auth login <名前> --credential-prov
 - Cookieは全ペインで共有されるため、別アカウントでログインするとほかのペインも切り替わります。同じサイトを開いているペインがあれば、先に利用者に確認します。
 - `--url`のオリジンが項目に登録されたURLと違うと、拒否されます。回避せず、利用者に項目のURLを確認してもらいます。
 - 1Passwordの承認画面が出たら、利用者に操作してもらいます。
+- `op`で項目を編集しません。JSONテンプレートで更新すると、項目内のパスキーが失われます。
 - 失敗したら、1Passwordのロックと、［Settings > Developer > Integrate with 1Password CLI］が有効かを確認してもらいます。
-- ワンタイムパスワードとパスキーには対応していません。その画面では操作を止め、利用者に入力してもらいます。
-- 複数アカウントがある場合は、環境変数`TERMINAL_BROWSER_OP_ACCOUNT`にサインインアドレスを設定します。
+- 複数アカウントがある場合は、環境変数`TERMINAL_BROWSER_OP_ACCOUNT`にサインインアドレスを設定します。最初の`action`の時点の値が使われ続けるため、変えるときはペインを開き直します。
+
+### パスキーの代わりにTOTPを使う
+
+terminal-browserではパスキーとセキュリティキーを使えません。利用者のサービスはパスキーが前提のことが多いので、パスキーを求められたら［別の方法を試す］などからパスワードを選び、2段階認証では認証アプリのコード（TOTP）を選びます。コードは1Passwordの項目から入力します。
+
+```bash
+~/.agents/skills/terminal-browser/scripts/fill-totp.mjs <key> '<item>' '<コード入力欄のselector>'
+```
+
+- 開いているページのオリジンが項目に登録されたURLと違うと、入力されません。`op item get --otp`と`fill`で代用しません。
+- 端末を信頼するチェックボックスは、利用者の指示がなければ、スクリプトの実行前にオフにします。入力が終わると自動で送信されるサイトがあるためです。
+- スクリプトは送信しません。成功の表示を確認し、画面がまだ変わっていなければ送信します。
+- 1Passwordのアカウントは、実行時の`TERMINAL_BROWSER_OP_ACCOUNT`で決まります。`auth login`と同じ値にします。
+- 送信は1回だけです。失敗したら繰り返さず、利用者に伝えます。
+- 項目にTOTPがない場合や、パスキー以外を選べない場合は、操作を止めて利用者に伝えます。パスキーの削除や2段階認証の設定変更はしません。
+
+### 入力画面が分かれている場合
+
+Googleのように、ユーザー名とパスワードが別の画面にあるサイトでは、`auth login`だけでは進めません。ユーザー名は`fill`で入力して次へ進みます。パスワード画面で`auth login`に`--no-navigate`、`--username-selector`、`--password-selector`、`--submit-selector`を付けます。ユーザー名欄が非表示だとタイムアウトするため、`eval`で一時的に表示します。
 
 ## 注意
 
