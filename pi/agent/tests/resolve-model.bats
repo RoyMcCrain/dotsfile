@@ -928,7 +928,7 @@ EOF
 	run jq -e '
 		.extensions as $extensions |
 		($extensions | index("extensions/*.ts") != null) and
-		(["auto-continue-after-compact.ts", "local-openai.ts", "openrouter-balance.ts", "save-compaction-log.ts"] |
+		(["auto-continue-after-compact.ts", "openrouter-balance.ts", "save-compaction-log.ts"] |
 			all(. as $name | $extensions | index("-extensions/" + $name) != null)) and
 		(["codex-usage.ts", "repo-memory-local.ts", "workspace-cd.ts"] |
 			all(. as $name | $extensions | index("-extensions/" + $name) == null))
@@ -936,7 +936,7 @@ EOF
 	[ "$status" -eq 0 ]
 
 	local name
-	for name in auto-continue-after-compact.ts local-openai.ts openrouter-balance.ts save-compaction-log.ts; do
+	for name in auto-continue-after-compact.ts openrouter-balance.ts save-compaction-log.ts; do
 		[ -f "$BATS_TEST_DIRNAME/../extensions/$name" ]
 	done
 }

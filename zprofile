@@ -5,11 +5,10 @@
 # devbox global tools (jj, go, gh, node, pnpm, ...)
 command -v devbox >/dev/null && eval "$(devbox global shellenv)"
 
-# 追加 PATH（cargo / ローカル bin / npm global / gcloud / LM Studio / windsurf）
+# 追加 PATH（cargo / ローカル bin / npm global / gcloud / windsurf）
 for d in "$HOME/.cargo/bin" "$HOME/.local/bin" \
          "$HOME/.local/share/npm-global/bin" \
          "$HOME/.local/google-cloud-sdk/bin" \
-         "$HOME/.lmstudio/bin" \
          "$HOME/.codeium/windsurf/bin"; do
   [ -d "$d" ] && PATH="$d:$PATH"
 done

@@ -36,7 +36,6 @@ abbr mkdir 'mkdir -p'
 # Editor and tools
 abbr a 'nvim'
 # abbr fugu 'codex -p fugu' # 解約につき無効（codex with Sakana Fugu profile）
-abbr code 'code -n .' # vscode
 abbr exp 'explorer.exe .' # explorer
 
 abbr sortp 'npx sort-package-json'
@@ -65,15 +64,11 @@ switch (uname)
         # Mac用の設定（必要に応じて追加）
 end
 
-# Git
-abbr ac 'ai-commit'
-
 # jj (jujutsu)
 abbr g 'jj'
 abbr jf 'jj git fetch'
 abbr jn 'jj new main@origin'
 abbr pu 'jj-push'
-abbr ac 'ai-commit'
 abbr bm 'jj-bookmark'
 abbr sw 'jj-switch'
 abbr -p anywhere ne 'new'

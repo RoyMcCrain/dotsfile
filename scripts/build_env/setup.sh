@@ -121,7 +121,6 @@ fi
 [[ $signing_suffix != .1password-wsl ]] || link_managed "$BASE_DIR/scripts/wsl/1password-ssh-sign" "$HOME/.local/bin/1password-ssh-sign"
 
 mkdir -p "$HOME/.local/bin"
-link_managed "$BASE_DIR/scripts/ai-commit.sh" "$HOME/.local/bin/ai-commit"
 link_managed "$BASE_DIR/scripts/obsidian/obsidian-local" "$HOME/.local/bin/obsidian-local"
 link_managed "$BASE_DIR/skills/terminal-browser/scripts/op-credentials.mjs" "$HOME/.local/bin/agent-browser-plugin-1password"
 link_managed "$BASE_DIR/skills/terminal-browser/agent-browser.json" "$HOME/.agent-browser/config.json"
@@ -150,12 +149,16 @@ for item in flake.nix flake.lock versions.json; do
 	cp "$BASE_DIR/devbox/runtime-packages/$item" "$runtime_dir/$item"
 done
 
-cmux_config_link="$HOME/.config/cmux"
-if [[ -L "$cmux_config_link" && $(readlink "$cmux_config_link") == "$BASE_DIR/cmux" ]]; then rm -- "$cmux_config_link"; fi
+# Retire only the links that setup used to create.
+for spec in \
+	"$BASE_DIR/cmux:$HOME/.config/cmux" \
+	"$BASE_DIR/ghostty:$HOME/.config/ghostty" \
+	"$BASE_DIR/scripts/ai-commit.sh:$HOME/.local/bin/ai-commit"; do
+	if [[ -L "${spec#*:}" && $(readlink "${spec#*:}") == "${spec%%:*}" ]]; then rm -- "${spec#*:}"; fi
+done
 
 for spec in \
 	"$BASE_DIR/jjconfig.toml:$HOME/.config/jj/config.toml" \
-	"$BASE_DIR/ghostty:$HOME/.config/ghostty" \
 	"$BASE_DIR/rex:$HOME/.config/rex" \
 	"$BASE_DIR/ssh/config:$HOME/.ssh/config"; do
 	link_managed "${spec%%:*}" "${spec#*:}"

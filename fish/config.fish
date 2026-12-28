@@ -145,28 +145,6 @@ end
 # ghq get の略語用に関数を設定
 abbr ghq-get 'ghq-get-cd'
 
-# jj describe with AI commit message
-function aid
-    set_color yellow
-    echo "メッセージ生成中..."
-    set_color normal
-    set -l msg (ai-commit -m)
-    echo
-    set_color green
-    echo "生成されたメッセージ:"
-    set_color normal
-    echo "$msg"
-    echo
-    jj describe -m "$msg"
-end
-
-
-
-# LM Studio CLI (lms)
-if test -d "$HOME/.lmstudio/bin"
-    fish_add_path --append $HOME/.lmstudio/bin
-end
-
 # WSL の gh ラッパーを PATH 先頭に置く（devbox・gcloud より前にする）
 # fish_user_paths を変える fish_add_path より後に置く（先頭を取り返されないため）
 set -l wsl_bin "$HOME/.local/share/dotsfile/wsl-bin"

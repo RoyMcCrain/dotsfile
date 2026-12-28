@@ -60,8 +60,8 @@ because it uses the repo memory tools.
 
 ## Shift+Enter (WSL / Windows Terminal)
 
-Mac Ghostty sends Kitty keyboard protocol for `Shift+Enter`, so pi inserts a
-newline. Windows Terminal does not, unless you remap it.
+Terminals that send the Kitty keyboard protocol for `Shift+Enter` insert a
+newline in pi. Windows Terminal does not, unless you remap it.
 
 In Windows Terminal `settings.json` (`Ctrl+Shift+,` → Open JSON file), bind
 `shift+enter` to Kitty CSI u `ESC[13;2u`:
@@ -274,12 +274,6 @@ Pi runtime settings, including any manually configured `enabledModels` scope,
 are not managed or checked by the resolver. `--apply` / `--check` only update/check
 the model of an existing live Codex config; a missing Codex config remains a no-op.
 
-Tracked custom providers:
-
-- `lm-studio/*` (disabled by default; when `local-openai.ts` is reenabled,
-  dynamically loaded from `LM_STUDIO_BASE_URL` or `http://localhost:1234/v1`)
-  — remove `-extensions/local-openai.ts` from settings and run `/reload` to use it.
-
 Built-in subscription providers (via `/login`):
 
 - `anthropic/*` — Claude Pro/Max OAuth (built into Pi; no extra package)
@@ -287,13 +281,6 @@ Built-in subscription providers (via `/login`):
 Pi's optional interactive model scope is user-managed with `/scoped-models`;
 it is not a catalog role allowlist. Implementation runs via isolated headless Pi
 (`skills/impl/scripts/run_impl.sh`), not the main session model.
-
-Environment variables:
-
-```bash
-export LM_STUDIO_BASE_URL="http://localhost:1234/v1"  # Optional
-export LM_STUDIO_API_KEY="..."           # Optional; dummy key is used if unset
-```
 
 ### Claude Pro/Max (`anthropic`)
 
@@ -404,16 +391,14 @@ marker checks are not a complete secret scanner or an OS sandbox.
 Configured by `settings.json` via `extensions/*.ts` and npm packages. The
 monorepo guidance loader injects directory rules on first relevant file access,
 while full explicit reads and already-loaded canonical aliases are deduplicated.
-Four unused extensions are excluded by default: after-compaction continuation,
-LM Studio discovery, OpenRouter balance polling, and Markdown compaction-log
-duplication. Their sources remain available for opt-in. To reenable one, remove
+Three unused extensions are excluded by default: after-compaction continuation,
+OpenRouter balance polling, and Markdown compaction-log duplication. Their sources remain available for opt-in. To reenable one, remove
 its matching
 `-extensions/<filename>` entry from `pi/agent/settings.json` and run
 `/reload` or restart Pi to apply the settings change.
 
 | Extension / package             | Purpose                                                              |
 | ------------------------------- | -------------------------------------------------------------------- |
-| `local-openai.ts` (disabled)    | Auto-register LM Studio models from `LM_STUDIO_BASE_URL` at startup. |
 | `codex-usage.ts`                | Show remaining Codex and Claude usage in a widget below the editor. Refresh with `/usage` (alias `/codex-usage`). |
 | `timeline.ts`                   | Track local task progress and automatic tool activity with `timeline_tasks` / `/timeline`. |
 | `openrouter-balance.ts` (disabled) | Show OpenRouter prepaid balance in Pi's status bar. Refresh with `/openrouter-balance`. |

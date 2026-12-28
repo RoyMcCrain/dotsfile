@@ -397,7 +397,10 @@ EOF
 	rm "$HOME_FIXTURE/.agents/skills/cursor" "$HOME_FIXTURE/.codex/skills/fugu"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.agents/skills/cursor"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.codex/skills/fugu"
+	mkdir -p "$HOME_FIXTURE/.local/bin"
 	ln -s "$(realpath "$REPO")/cmux" "$HOME_FIXTURE/.config/cmux"
+	ln -s "$(realpath "$REPO")/ghostty" "$HOME_FIXTURE/.config/ghostty"
+	ln -s "$(realpath "$REPO")/scripts/ai-commit.sh" "$HOME_FIXTURE/.local/bin/ai-commit"
 	mkdir -p "$HOME_FIXTURE/.agents/skills/large-diff-review" "$HOME_FIXTURE/.codex/skills/cursor-review"
 	printf 'agent data\n' >"$HOME_FIXTURE/.agents/skills/large-diff-review/data"
 	printf 'codex data\n' >"$HOME_FIXTURE/.codex/skills/cursor-review/data"
@@ -412,6 +415,8 @@ EOF
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/cursor-review/data")" = 'codex data' ]
 	[ ! -e "$HOME_FIXTURE/.config/cmux" ]
 	[ ! -L "$HOME_FIXTURE/.config/cmux" ]
+	[ ! -L "$HOME_FIXTURE/.config/ghostty" ]
+	[ ! -L "$HOME_FIXTURE/.local/bin/ai-commit" ]
 	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki cmux cmux-browser; do
 		[ ! -e "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -L "$HOME_FIXTURE/.agents/skills/$name" ]
