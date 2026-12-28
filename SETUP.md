@@ -120,7 +120,7 @@ Homebrewで個別に入れるときは`brew install --cask <名前>`を使う。
 brew bundle install --file=brew/Brewfile
 ```
 
-formulaが必要なツールはDevboxで管理する。`1password-cli`など、caskで配布されるCLIは利用できる。
+formulaが必要なツールはDevboxで管理する。`1password-cli`など、caskで配布されるCLIは利用できる。`1password-cli`をDevboxに入れると、WSL用の`~/.local/bin/op`より優先されるため、caskで管理する。
 
 `setup.sh`を実行すると、`brew/brew.env`へのリンクが`~/.homebrew/brew.env`に作られる。`XDG_CONFIG_HOME`または`HOMEBREW_XDG_CONFIG_HOME`が設定されている場合は、先に挙げた変数を優先し、その配下の`homebrew/brew.env`が使われる。既存の通常ファイルはバックアップされる。
 
@@ -128,11 +128,13 @@ formulaが必要なツールはDevboxで管理する。`1password-cli`など、c
 
 ## Antigravity CLI (agy)
 
-旧 Gemini CLI の後継。devbox/nixpkgsには無く Homebrew cask で配布されるため別途インストールする：
+旧 Gemini CLI の後継。公式スクリプトで`~/.local/bin/agy`に入れる。起動中に自動更新されるため、DevboxやHomebrewでは版を管理しない：
 ```bash
-brew install --cask antigravity-cli   # コマンド: agy (antigravity のエイリアス)
-agy                                    # 初回のみ対話起動して Google OAuth ログイン
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+agy   # 初回のみ対話起動して Google OAuth ログイン
 ```
+
+スクリプトは`bash_profile`、`fish/config.fish`、`zprofile`の末尾にPATHを追記する。`~/.local/bin`は設定済みで、追記が残るとPATHの優先順位が変わるため、`jj diff`で確認して取り消す。
 
 MCP は使わない（旧 Gemini の Context7 は廃止）。リサーチは `agy -p "..."` の Web 検索で代替する。
 

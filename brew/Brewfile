@@ -5,8 +5,6 @@ cask "1password"
 cask "1password-cli"
 # Tools for building Android applications
 cask "android-studio"
-# Terminal interface for Antigravity agents
-cask "antigravity-cli"
 # The Art of Reading Markdown
 cask "arto-app/tap/arto", trusted: true
 # OpenAI's official ChatGPT desktop app

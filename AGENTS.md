@@ -91,4 +91,4 @@ rm -fr ~/.cache/goda-pm ~/.cache/nvim/goda-{pm,cmp,fi}  # Clear plugins and buil
 - **Codex** - Primary AI assistant with custom rules/skills/hooks
   - 重い MCP プラグインは `enabledPlugins` で `false` 化しオンデマンド運用（手順は `Codex/rules/plugins.md`）
 - **Codex CLI** - OpenAI Codex for design consultation and code review
-- **Antigravity CLI (agy)** - research and documentation (旧 Gemini CLI、brew cask `antigravity-cli`)
+- **Antigravity CLI (agy)** - research and documentation (旧 Gemini CLI、公式スクリプトで導入)
