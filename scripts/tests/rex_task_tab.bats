@@ -134,3 +134,217 @@ PY
 		return 1
 	fi
 }
+
+@test "events tab mode passes the tab fd and relays only stderr to the parent" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+printf 'plain-stdout\n'
+printf 'diag-line\n' >&2
+printf 'tab-fd:%s\n' "$REX_TASK_LOG_FD" >&"$REX_TASK_LOG_FD"
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >"$REX_CALL"
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label '実装｜impl' -- "$TMP/child"
+	[ "$status" -eq 0 ]
+	[ "$output" = 'plain-stdout' ]
+	[ "$stderr" = 'diag-line' ]
+	[[ "$(cat "$WORKER_OUT")" == *'tab-fd:'* && "$(cat "$WORKER_OUT")" == *'diag-line'* ]]
+	[[ "$(cat "$WORKER_OUT")" != *'plain-stdout'* ]]
+}
+
+@test "plain tab mode relays stdout and stderr byte-exact and shows them without terminal controls" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+printf 'plain-out\n'
+printf '\033[31mred\033[0m\n' >&2
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	run bash -c 'REX_TASK_LOG=plain python3 "$1" --label "$2" -- "$3" >"$4" 2>"$5"' _ "$ROOT/scripts/rex_task_tab.py" 'レビュー｜Claude' "$TMP/child" "$TMP/plain.out" "$TMP/plain.err"
+	[ "$status" -eq 0 ]
+	printf 'plain-out\n' | cmp - "$TMP/plain.out"
+	printf '\033[31mred\033[0m\n' | cmp - "$TMP/plain.err"
+	[[ "$(cat "$WORKER_OUT")" == *'plain-out'* && "$(cat "$WORKER_OUT")" == *'red'* ]]
+	[[ "$(cat "$WORKER_OUT")" != *$'\033[31m'* ]]
+}
+
+@test "tab output that cannot open keeps the child streams direct" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+printf 'ok-out\n'
+printf 'ok-err\n' >&2
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >&- 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=plain python3 "$ROOT/scripts/rex_task_tab.py" --label 'レビュー｜Codex' -- "$TMP/child"
+	[ "$status" -eq 0 ]
+	[ "$output" = 'ok-out' ]
+	[ "$stderr" = 'ok-err' ]
+}
+
+@test "unknown tab mode does not expose the tab fd to the child" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+printf 'fd:%s\n' "${REX_TASK_LOG_FD-unset}"
+printf 'mode:%s\n' "${REX_TASK_LOG-unset}"
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	run env REX_TASK_LOG=other python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child"
+	[ "$status" -eq 0 ]
+	[ "$output" = $'fd:unset\nmode:unset' ]
+}
+
+@test "plain tab mode keeps a UTF-8 character split across reads intact" {
+	cat >"$TMP/child" <<'PY'
+#!/usr/bin/env python3
+import os, time
+os.write(1, b"a" * 4097 + b"\xe3")
+time.sleep(0.3)
+os.write(1, b"\x81\x82\n")
+PY
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	run --separate-stderr env REX_TASK_LOG=plain python3 "$ROOT/scripts/rex_task_tab.py" --label 'レビュー｜Codex' -- "$TMP/child"
+	[ "$status" -eq 0 ]
+	[[ "$(cat "$WORKER_OUT")" == *'あ'* ]]
+	[[ "$(cat "$WORKER_OUT")" != *$'\xef\xbf\xbd'* ]]
+}
+
+@test "fallback without the bridge removes the tab fd from the child environment" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+printf 'fd:%s\n' "${REX_TASK_LOG_FD-unset}"
+SH
+	chmod +x "$TMP/child"
+	run env -u REX_BLOCK REX_TASK_LOG_FD=9 REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child"
+	[ "$status" -eq 0 ]
+	[ "$output" = 'fd:unset' ]
+}
+
+@test "slow parent stderr receives every child stderr byte after the child exits" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+head -c 30000 /dev/zero | tr '\0' e >&2
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	mkfifo "$TMP/slow.fifo"
+	(
+		exec 3<"$TMP/slow.fifo"
+		sleep 2
+		cat <&3 >"$TMP/slow.err"
+	) &
+	reader=$!
+	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/slow.fifo" && status=0 || status=$?
+	wait "$reader"
+	[ "$status" -eq 0 ]
+	head -c 30000 /dev/zero | tr '\0' e >"$TMP/expected"
+	cmp "$TMP/expected" "$TMP/slow.err"
+}
+
+@test "broken parent stderr stops the child and fails the job" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+head -c 2000000 /dev/zero >&2 && touch "$(dirname "$0")/child.done"
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	mkfifo "$TMP/closed.fifo"
+	(
+		exec 3<"$TMP/closed.fifo"
+		head -c 1 <&3 >/dev/null
+	) &
+	reader=$!
+	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >/dev/null 2>"$TMP/closed.fifo" && status=0 || status=$?
+	wait "$reader" || true
+	[ "$status" -ne 0 ]
+	[ ! -e "$TMP/child.done" ]
+}
+
+@test "parent disconnect ends a worker blocked on full parent stderr after the child exits" {
+	cat >"$TMP/child" <<'SH'
+#!/usr/bin/env bash
+head -c 30000 /dev/zero | tr '\0' e >&2
+touch "$(dirname "$0")/child.exited"
+SH
+	cat >"$TMP/rex" <<'SH'
+#!/usr/bin/env bash
+while [[ $# -gt 0 && "$1" != -- ]]; do shift; done
+shift
+REX_BLOCK=block:child nohup "$@" >"$WORKER_OUT" 2>"$WORKER_ERR" </dev/null &
+printf '%s\n' "$!" >"$(dirname "$WORKER_OUT")/worker.pid"
+exit 0
+SH
+	chmod +x "$TMP/rex" "$TMP/child"
+	mkfifo "$TMP/stuck.fifo"
+	(
+		exec 3<"$TMP/stuck.fifo"
+		exec sleep 10
+	) >/dev/null 2>&1 &
+	reader=$!
+	REX_TASK_LOG=events python3 "$ROOT/scripts/rex_task_tab.py" --label 'Web検索｜agy' -- "$TMP/child" >"$TMP/launcher.out" 2>"$TMP/stuck.fifo" &
+	launcher=$!
+	for _ in {1..100}; do
+		[[ -e "$TMP/child.exited" ]] && break
+		sleep 0.05
+	done
+	[ -e "$TMP/child.exited" ]
+	# The worker polls the child every 0.2 seconds, so one second lets it reach the blocked drain.
+	sleep 1
+	worker=$(cat "$TMP/worker.pid")
+	kill -TERM "$launcher"
+	wait "$launcher" || true
+	for _ in {1..80}; do
+		kill -0 "$worker" 2>/dev/null || break
+		sleep 0.05
+	done
+	kill "$reader" 2>/dev/null || true
+	if kill -0 "$worker" 2>/dev/null; then
+		kill -KILL "$worker"
+		return 1
+	fi
+}

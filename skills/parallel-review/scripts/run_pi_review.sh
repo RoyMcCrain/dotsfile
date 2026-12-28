@@ -336,8 +336,10 @@ run_in_rex_tab() {
 	[[ "${PI_REX_TASK_TABS:-0}" == 1 && -n "${REX_BLOCK:-}" && -z "${BATS_TEST_TMPDIR:-}" ]] || return 0
 	command -v python3 >/dev/null 2>&1 && command -v rex >/dev/null 2>&1 || return 0
 
-	local label='レビュー｜Codex'
+	local label='レビュー｜Codex' mode=plain
 	[[ "$model" == claude-code/* ]] && label='レビュー｜Claude'
+	[[ -n "$events_log" ]] && mode=events
+	export REX_TASK_LOG=$mode
 	exec python3 -I "$SCRIPT_DIR/../../../scripts/rex_task_tab.py" --label "$label" -- "$BASH" "$SCRIPT_DIR/run_pi_review.sh" "$@"
 }
 

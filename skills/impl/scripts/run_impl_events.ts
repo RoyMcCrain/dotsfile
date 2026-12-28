@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/prom
 import { spawn, spawnSync } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
+import { createPiDisplay, type PiDisplay, tabWriterFromEnv } from "../../../scripts/rex_task_log.ts";
 import {
   createImplStreamState,
   decodeJsonlLine,
@@ -187,6 +188,7 @@ async function logSanitizedLine(
   state: ReturnType<typeof createImplStreamState>,
   eventsPath: string,
   startedMono: number,
+  display: PiDisplay,
 ) {
   const lineResult = processImplJsonLine(line, state);
   if (lineResult.oversize || lineResult.parseError) return;
@@ -197,6 +199,7 @@ async function logSanitizedLine(
   } catch {
     return;
   }
+  display.record(parsed);
   const sanitized = sanitizeImplEventForLog(parsed, elapsedMs);
   if (sanitized) await appendEventLine(eventsPath, sanitized);
 }
@@ -212,11 +215,12 @@ async function processJsonlFrames(
   state: ReturnType<typeof createImplStreamState>,
   eventsPath: string,
   startedMono: number,
+  display: PiDisplay,
 ) {
   for (const frame of frames) {
     try {
       const line = decodeJsonlLine(frame);
-      await logSanitizedLine(line, state, eventsPath, startedMono);
+      await logSanitizedLine(line, state, eventsPath, startedMono, display);
     } catch {
       noteImplStreamError(state, IMPL_STREAM_ERRORS.utf8);
     }
@@ -268,6 +272,7 @@ async function finalizePiStdoutCarry(
   state: ReturnType<typeof createImplStreamState>,
   eventsPath: string,
   startedMono: number,
+  display: PiDisplay,
 ) {
   if (ctx.discardingOversize) {
     noteImplStreamError(state, IMPL_STREAM_ERRORS.oversize);
@@ -276,7 +281,7 @@ async function finalizePiStdoutCarry(
   if (ctx.carry.length === 0) return;
   try {
     const line = decodeJsonlLine(ctx.carry);
-    await logSanitizedLine(line, state, eventsPath, startedMono);
+    await logSanitizedLine(line, state, eventsPath, startedMono, display);
   } catch {
     noteImplStreamError(state, IMPL_STREAM_ERRORS.utf8);
   }
@@ -296,6 +301,7 @@ async function drainPiStdout(
   state: ReturnType<typeof createImplStreamState>,
   eventsPath: string,
   startedMono: number,
+  display: PiDisplay,
 ) {
   const ctx: StdoutDrainCtx = {
     carry: new Uint8Array(),
@@ -311,9 +317,9 @@ async function drainPiStdout(
     }
     const split = splitJsonlByteFrames(chunk, ctx.carry);
     applySplitToDrainCtx(split, state, ctx);
-    await processJsonlFrames(split.lines, state, eventsPath, startedMono);
+    await processJsonlFrames(split.lines, state, eventsPath, startedMono, display);
   }
-  await finalizePiStdoutCarry(ctx, state, eventsPath, startedMono);
+  await finalizePiStdoutCarry(ctx, state, eventsPath, startedMono, display);
 }
 
 function buildInitialMetadata(
@@ -465,7 +471,8 @@ export async function runImplEventsHelper(
       return 1;
     }
 
-    await drainPiStdout(proc, state, eventsPath, startedMono);
+    const display = createPiDisplay({ write: tabWriterFromEnv() });
+    await drainPiStdout(proc, state, eventsPath, startedMono, display);
     return await finishRun({
       metadataPath,
       startedMono,

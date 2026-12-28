@@ -7,6 +7,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { constants as osConstants } from "node:os";
+import { createPiDisplay, type PiDisplay, tabWriterFromEnv } from "../../../scripts/rex_task_log.ts";
 
 const SUCCESS_STOP_REASONS = new Set(["stop", "length"]);
 
@@ -444,6 +445,7 @@ export function parseJsonlLine(line: string): unknown {
 export function processPiJsonLine(
   line: string,
   ctx: SanitizeContext,
+  display?: PiDisplay,
 ): { event?: SanitizedPiEvent; error?: string } {
   let parsed: unknown;
   try {
@@ -453,6 +455,7 @@ export function processPiJsonLine(
   }
   if (parsed === undefined) return {};
   const event = sanitizePiRecord(parsed, ctx);
+  display?.record(parsed);
   return { event };
 }
 
@@ -618,6 +621,7 @@ export async function runPiReviewEventsHelper(options: {
     attemptStartMs,
     tracker,
   };
+  const display = createPiDisplay({ write: tabWriterFromEnv(), attempt: options.attempt });
 
   const [bin, ...piArgs] = options.command;
   let proc: ReturnType<typeof spawn>;
@@ -649,7 +653,7 @@ export async function runPiReviewEventsHelper(options: {
 
   const handleLine = async (line: string) => {
     if (streamError !== undefined) return;
-    const result = processPiJsonLine(line, lineCtx);
+    const result = processPiJsonLine(line, lineCtx, display);
     if (result.error) {
       streamError = result.error;
       return;

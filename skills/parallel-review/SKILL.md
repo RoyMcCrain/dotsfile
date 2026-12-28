@@ -183,9 +183,9 @@ for entry in "${reviewers[@]}"; do
 		--arg stderrLog "$stderr_log" \
 		'{id:$id,backend:$backend,model:$model,chunk:$chunk,timeout:$timeout,retryTimeout:$retryTimeout,maxAttempts:$maxAttempts,status:$status,startedAt:$startedAt,stdoutLog:$stdoutLog,stderrLog:$stderrLog}' \
 		>"$REVIEW_DIR/executions/${exec_id}.json" || {
-		echo "failed to write running execution metadata: $exec_id" >&2
-		exit 1
-	}
+			echo "failed to write running execution metadata: $exec_id" >&2
+			exit 1
+		}
 
 	if [[ "$backend" != "pi" ]]; then
 		echo "parallel-review requires pi backend; got: $backend" >&2
@@ -225,7 +225,7 @@ if ((failures > 0)); then
 fi
 ```
 
-Rex 内の Pi から実行すると、runner が execution ごとに `レビュー｜Codex` / `レビュー｜Claude` タブを自動で開き、経過時間と終了状態を表示する（フォーカスは移さない）。レビュー本文は従来どおり `logs/` に保存する。`PI_REX_TASK_TABS=0` で無効にできる。
+Rex内のPiから実行すると、実行ごとに`レビュー｜Codex`または`レビュー｜Claude`タブが開く。フォーカスは移らず、経過時間、試行番号、進捗、レビュー本文、終了状態が順次表示される。プロンプトや思考の本文は表示しない。レビュー本文は従来どおり`logs/`に保存される。`PI_REX_TASK_TABS=0`で別タブを無効にできる。
 
 `run_pi_review.sh` は Bash 5 以上を必要とする。Pi runner は一時設定で retry を止め、CLI で skill / context / extension / tools を無効化した patch-only を強制する。`claude-code/*` モデルのみ pi-claude-code 拡張だけを `-e` で読み込む（Claude サブスク枠を消費）。この経路の Claude Code 子プロセスは拡張側が `--tools ""`・`--setting-sources ""`・`--strict-mcp-config`・CLAUDE.md/auto-memory 無効で起動する（pin した commit で確認）。拡張が無い場合は `pi update --extensions` で pin 済み commit を復元する。各 Pi backend に `--events-log logs/<execution-id>.events.jsonl` を渡す（`bun` + `jq` 必須）。
 
@@ -308,9 +308,9 @@ esac
 SNAPSHOT=$(bun --config=/dev/null --no-env-file --no-install run \
 	"$HOME/.agents/skills/parallel-review/scripts/review_history.ts" save \
 	--dir "$REVIEW_DIR" --input "$REVIEW_DIR/assessment.json") || {
-	echo "assessment snapshot save failed" >&2
-	exit 1
-}
+		echo "assessment snapshot save failed" >&2
+		exit 1
+	}
 echo "assessment saved: $SNAPSHOT"
 ```
 
