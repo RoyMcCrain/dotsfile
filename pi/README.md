@@ -407,6 +407,7 @@ its matching
 | `openrouter-balance.ts` (disabled) | Show OpenRouter prepaid balance in Pi's status bar. Refresh with `/openrouter-balance`. |
 | `auto-continue-after-compact.ts` (disabled) | Automatically continue after compaction. |
 | `rex-session-context.ts`        | In the Rex TUI, the session label shows `task｜repo` and the owner tab shows status and task. Foreground Pi enables separate nonfocusing tabs for impl, Codex/Claude review, Grok web, and agy URL search; set `PI_REX_TASK_TABS=0` to opt out. Uses local Python 3.9+. |
+| `rex-bash-pane.ts`              | In the Rex TUI, mirror Pi's `bash` tool output into a nonfocusing pane below the Pi pane (display only). Set `PI_REX_BASH_PANE=0` to start disabled; toggle with `/bash-pane`. If you close the pane by hand, run `/bash-pane` twice to reopen it on the next bash call. |
 | `minimal-footer.ts`             | Replace the built-in footer's token/cache/cost chunk with a minimal footer (path, context, model + provider when several are available, thinking, statuses). Applies on `/reload`. |
 | `workspace-cd.ts`               | Fork/switch Pi session cwd after jj workspace setup (`switch_workspace_cwd` tool, `/workspace-cd`). |
 | `save-compaction-log.ts` (disabled) | Optional Markdown copies of compaction summaries in `~/.pi/agent/compaction-logs/`; native summaries remain in session JSONL. |
