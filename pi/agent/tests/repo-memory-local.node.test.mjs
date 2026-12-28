@@ -769,23 +769,56 @@ test("review_memory keeps notes another session adds during consolidation", asyn
   );
 });
 
-test("review_memory leaves memory unchanged when another session rewrote it", async (t) => {
-  let memoryFile = "";
-  const rewritten = "## general\n- rewritten elsewhere\n";
-  const { root, memoryPath, pi, ctx } = await setup({
-    memory: "- first note\n",
-    hooks: {
-      complete: async () => {
-        await writeFile(memoryFile, rewritten);
-        return defaultComplete();
+for (const via of ["tool", "command"]) {
+  test(`${via}: another session's rewrite is kept and reported as skipped, not failed`, async (t) => {
+    let memoryFile = "";
+    const rewritten = "## general\n- rewritten elsewhere\n";
+    const { root, memoryPath, pi, uiCtx, ctx } = await setup({
+      memory: "- first note\n",
+      hooks: {
+        complete: async () => {
+          await writeFile(memoryFile, rewritten);
+          return defaultComplete();
+        },
       },
-    },
+    });
+    t.after(() => rm(root, { recursive: true, force: true }));
+    memoryFile = memoryPath;
+
+    const outcome = await runConsolidation(pi, via, { uiCtx, ctx });
+
+    const report = via === "tool"
+      ? { message: outcome.result.content[0].text, level: "info" }
+      : outcome.notifications.at(-1);
+    assert.equal(await readFile(memoryPath, "utf8"), rewritten);
+    assert.equal(existsSync(`${memoryPath}.bak`), false);
+    assert.match(report.message, /^Skipped: another session rewrote repo memory/);
+    assert.equal(report.level, "info");
   });
+}
+
+test("remember saves a note at the length limit in full", async (t) => {
+  const { root, memoryPath, pi } = await setup();
   t.after(() => rm(root, { recursive: true, force: true }));
-  memoryFile = memoryPath;
+  const note = `${"x".repeat(219)}Z`;
 
-  const result = await review(pi, ctx());
+  const result = await pi.tools.get("remember").execute(
+    "", { note }, undefined, undefined, baseCtx(),
+  );
 
-  assert.equal(await readFile(memoryPath, "utf8"), rewritten);
-  assert.match(result.content[0].text, /Failed to apply/);
+  assert.equal(result.content[0].text, "Saved to repo memory.");
+  assert.ok((await readFile(memoryPath, "utf8")).endsWith(` ${note}\n`));
+});
+
+test("remember rejects a note over the length limit instead of cutting it", async (t) => {
+  const memory = "- first note\n";
+  const { root, memoryPath, pi } = await setup({ memory });
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const result = await pi.tools.get("remember").execute(
+    "", { note: "x".repeat(221) }, undefined, undefined, baseCtx(),
+  );
+
+  assert.match(result.content[0].text, /^Not saved: .*221 characters.*220/);
+  assert.equal(await readFile(memoryPath, "utf8"), memory);
 });
