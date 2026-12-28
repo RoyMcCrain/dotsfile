@@ -54,9 +54,12 @@ prompt or settings so Pi picks up the edits. This command does not run a review.
 consolidates the memory, removes the current jj workspace, and closes the Rex
 session with all its tabs. It stops and asks before removing anything if there are
 unpushed changes, ignored files that cannot be regenerated, or work running in
-another pane. In the default workspace it only updates memory and closes the
-session. The prompt is `skills/jj-workspace/prompts/finish.md` and is Pi-only,
-because it uses the repo memory tools.
+another pane. The unpushed-change check ignores a lone `@` revision only if
+every change replaces a regular `.env*` file with a symlink to the regular file
+at the same relative path in the default workspace. In the default workspace it
+only updates memory and closes the session. The prompt is
+`skills/jj-workspace/prompts/finish.md` and is Pi-only because it uses the repo
+memory tools.
 
 ## Shift+Enter (WSL / Windows Terminal)
 
