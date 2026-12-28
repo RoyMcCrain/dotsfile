@@ -1,10 +1,18 @@
 {
   "example": {
     "appOrigin": "https://app.example.com",
-    "repo": "github.com/example-org/example-app",
-    "subdomainOrigin": "https://pr-{number}.example.com",
+    "subdomainOrigin": "https://{value}.example.com",
+    "loginPath": "/login"
+  },
+  "example-pr": {
+    "appOrigin": "https://app.example.net",
+    "subdomainOrigin": "https://pr-{value}.example.net",
     "loginPath": "/login",
-    "workflow": "Deploy preview",
-    "check": "deploy-preview"
+    "githubPr": {
+      "repo": "github.com/example-org/example-app",
+      "workflow": "Deploy preview",
+      "check": "deploy-preview",
+      "comment": "Deployed {sha} to {origin}"
+    }
   }
 }
