@@ -1,15 +1,27 @@
 """Run a command in a Rex tab while forwarding its original output streams."""
 
+import codecs
 import json
 import os
+import re
 import select
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+
+TAB_MODE_ENV = "REX_TASK_LOG"
+TAB_FD_ENV = "REX_TASK_LOG_FD"
+TAB_MODES = ("events", "plain")
+TERMINAL_CONTROL = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b-\x1f\x7f-\x9f]"
+)
+MAX_TAB_LINE_BYTES = 4096
 
 
 def send_json(connection, value):
@@ -61,25 +73,154 @@ def terminate_group(process):
         pass
 
 
-def wait_for_job(process, connection):
+def write_all(fd, data):
+    view = memoryview(data)
+    while view:
+        view = view[os.write(fd, view) :]
+
+
+class TabWriter:
+    """Best-effort writer for the Rex tab; each line clears the timer line first."""
+
+    def __init__(self, fd):
+        self.fd = fd
+        self.failed = False
+        self.lock = threading.Lock()
+
+    def line(self, text):
+        self.write(f"\r\x1b[2K{TERMINAL_CONTROL.sub('', text)}\n")
+
+    def write(self, text):
+        data = text.encode("utf-8", "replace")
+        with self.lock:
+            if self.failed:
+                return
+            try:
+                write_all(self.fd, data)
+            except OSError:
+                self.failed = True
+
+    def close(self):
+        os.close(self.fd)
+
+
+def open_tab(mode):
+    if mode not in TAB_MODES:
+        return None
+    try:
+        # With stdout closed, the bridge socket can take fd 1; never write tab text to it.
+        if stat.S_ISSOCK(os.fstat(1).st_mode):
+            return None
+        return TabWriter(os.dup(1))
+    except OSError:
+        return None
+
+
+class Relay:
+    """Copies one child pipe to the parent fd unchanged and to the tab as lines."""
+
+    def __init__(self, source, target_fd, tab):
+        self.source = source
+        self.target_fd = target_fd
+        self.tab = tab
+        self.draining = threading.Event()
+        self.failed = False
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def run(self):
+        fd = self.source.fileno()
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        pending = ""
+        try:
+            while not self.failed:
+                chunk = self.read(fd)
+                if not chunk:
+                    break
+                pending = self.forward(chunk, pending, decoder)
+            pending += decoder.decode(b"", final=True)
+            if pending:
+                self.tab.line(pending)
+        finally:
+            # Closing the read end makes the child fail on its next write.
+            self.source.close()
+
+    def read(self, fd):
+        """Return the next chunk, b"" at EOF, or None once draining finds nothing readable."""
+        while True:
+            ready, _, _ = select.select([fd], [], [], 0.1)
+            if ready:
+                return os.read(fd, 65536)
+            if self.draining.is_set():
+                return None
+
+    def forward(self, chunk, pending, decoder):
+        try:
+            write_all(self.target_fd, chunk)
+        except OSError:
+            self.failed = True
+        *lines, rest = (pending + decoder.decode(chunk)).split("\n")
+        for line in lines:
+            self.tab.line(line)
+        if len(rest.encode("utf-8")) > MAX_TAB_LINE_BYTES:
+            self.tab.line(rest)
+            return ""
+        return rest
+
+    def drain(self):
+        # Send the bytes the pipe already holds, then end without waiting for grandchildren.
+        self.draining.set()
+
+
+def relays_alive(relays):
+    return any(relay.thread.is_alive() for relay in relays)
+
+
+def start_relays(process, fds, tab):
+    if tab is None:
+        return []
+    relays = [Relay(process.stderr, fds[1], tab)]
+    if process.stdout is not None:
+        relays.append(Relay(process.stdout, fds[0], tab))
+    for relay in relays:
+        relay.thread.start()
+    return relays
+
+
+def wait_and_report(connection, started, next_update):
+    ready, _, _ = select.select([connection], [], [], 0.2)
+    if ready and not connection.recv(1):
+        raise SystemExit(1)
+    now = time.monotonic()
+    if now < next_update:
+        return next_update
+    print(f"\r\x1b[2K実行中... {int(now - started)}秒", end="", flush=True)
+    return now + 1
+
+
+def job_code(process, relays):
+    # A child that succeeded but lost its output has not succeeded.
+    if process.returncode == 0 and any(relay.failed for relay in relays):
+        return 1
+    return process.returncode
+
+
+def wait_for_job(process, connection, relays):
     started = time.monotonic()
-    print("実行中...", end="", flush=True)
+    print("\r\x1b[2K実行中...", end="", flush=True)
     next_update = started + 1
     while process.poll() is None:
-        ready, _, _ = select.select([connection], [], [], 0.2)
-        if ready and not connection.recv(1):
-            raise SystemExit(1)
-        now = time.monotonic()
-        if now >= next_update:
-            print(f"\r実行中... {int(now - started)}秒", end="", flush=True)
-            next_update = now + 1
-    code = process.returncode
+        next_update = wait_and_report(connection, started, next_update)
+    for relay in relays:
+        relay.drain()
+    while relays_alive(relays):
+        next_update = wait_and_report(connection, started, next_update)
+    code = job_code(process, relays)
     status = "完了" if code == 0 else f"失敗（終了コード {code}）"
-    print(f"\r{status}、経過 {int(time.monotonic() - started)}秒", flush=True)
+    print(f"\r\x1b[2K{status}、経過 {int(time.monotonic() - started)}秒", flush=True)
     return 128 - code if code < 0 else code
 
 
-def start_process(job, fds):
+def start_process(job, fds, tab, mode):
     received = []
 
     # Defer cancellation until the worker can clean up the new process group.
@@ -90,16 +231,24 @@ def start_process(job, fds):
         signum: signal.signal(signum, handler)
         for signum in (signal.SIGHUP, signal.SIGTERM)
     }
+    stdout, stderr, pass_fds = fds[0], fds[1], ()
+    if tab is not None:
+        stdout = subprocess.PIPE if mode == "plain" else fds[0]
+        stderr = subprocess.PIPE
+    if tab is not None and mode == "events":
+        job["env"][TAB_FD_ENV] = str(tab.fd)
+        pass_fds = (tab.fd,)
     try:
         process = subprocess.Popen(
             job["argv"],
             cwd=job["cwd"],
             env=job["env"],
             stdin=subprocess.DEVNULL,
-            stdout=fds[0],
-            stderr=fds[1],
+            stdout=stdout,
+            stderr=stderr,
             start_new_session=True,
             close_fds=True,
+            pass_fds=pass_fds,
         )
     except OSError:
         restore_handlers(previous_handlers)
@@ -112,11 +261,16 @@ def restore_handlers(previous_handlers):
         signal.signal(signum, handler)
 
 
-def cleanup_worker(fds, process, completed):
-    for fd in fds:
-        os.close(fd)
+def cleanup_worker(fds, process, completed, relays, tab):
     if process is not None and not completed:
         terminate_group(process)
+    if relays_alive(relays):
+        # A relay blocked on a full parent pipe may still use these fds; process exit closes them.
+        return
+    for fd in fds:
+        os.close(fd)
+    if tab is not None:
+        tab.close()
 
 
 def raise_if_cancelled(received):
@@ -135,11 +289,15 @@ def worker(path):
         env = job["env"]
         env["REX_BLOCK"] = os.environ["REX_BLOCK"]
         env["PI_REX_TASK_TABS"] = "0"
+        mode = env.pop(TAB_MODE_ENV, "")
+        env.pop(TAB_FD_ENV, None)
+        tab = open_tab(mode)
         process = None
+        relays = []
         completed = False
         try:
             try:
-                process, received, previous_handlers = start_process(job, fds)
+                process, received, previous_handlers = start_process(job, fds, tab, mode)
             except OSError as error:
                 code = 127 if isinstance(error, FileNotFoundError) else 126
                 os.write(fds[1], b"OSError: command could not start\n")
@@ -147,12 +305,13 @@ def worker(path):
                 return code
             restore_handlers(previous_handlers)
             raise_if_cancelled(received)
-            code = wait_for_job(process, connection)
+            relays = start_relays(process, fds, tab)
+            code = wait_for_job(process, connection, relays)
             completed = True
             send_json(connection, {"exit": code})
             return code
         finally:
-            cleanup_worker(fds, process, completed)
+            cleanup_worker(fds, process, completed, relays, tab)
 
 
 def bridge_supported():
@@ -250,6 +409,8 @@ def main():
     if result is None:
         env = dict(os.environ)
         env["PI_REX_TASK_TABS"] = "0"
+        env.pop(TAB_MODE_ENV, None)
+        env.pop(TAB_FD_ENV, None)
         os.execvpe(argv[0], argv, env)
     return result
 
