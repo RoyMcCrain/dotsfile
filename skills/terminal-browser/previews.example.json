@@ -1,0 +1,10 @@
+{
+  "example": {
+    "appOrigin": "https://app.example.com",
+    "repo": "github.com/example-org/example-app",
+    "previewOrigin": "https://pr-{number}.example.com",
+    "loginPath": "/login",
+    "workflow": "Deploy preview",
+    "check": "deploy-preview"
+  }
+}

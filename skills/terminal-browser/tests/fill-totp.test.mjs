@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../scripts/fill-totp.mjs', import.meta.url));
+const scriptsDir = fileURLToPath(new URL('../scripts', import.meta.url));
 
 // 偽の terminal-browser は、渡された式を最小限の DOM の上で評価する
 const browser = `#!/usr/bin/env node
@@ -27,6 +27,13 @@ const [[, source]] = JSON.parse(fs.readFileSync(0, 'utf8'));
 console.log(JSON.stringify((0, eval)(source)));
 `;
 
+// 偽の op は、呼ばれたことを記録してから項目を返す
+const op = (item) => `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.writeFileSync(process.env.LOG + '.op', 'called');
+console.log(${JSON.stringify(item)});
+`;
+
 // 偽の gh は、設定された PR の JSON を返す。実際の gh は呼ばない
 const gh = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -39,32 +46,44 @@ process.stdout.write(fs.readFileSync(process.env.LOG + '.pr', 'utf8'));
 `;
 
 const sha = 'a'.repeat(40);
-const preview = `## Preview URL\r\nPreview is now available for this PR (commit: ${sha})\r\nhttps://pr-1234.mirai-crm.dev\r\n`;
-const check = { name: 'deploy-web-pr', workflowName: 'Build and Deploy - Web', status: 'COMPLETED', conclusion: 'SUCCESS' };
+const preview = `## Preview URL\r\nPreview is now available for this PR (commit: ${sha})\r\nhttps://pr-1234.example.com\r\n`;
+const check = { name: 'deploy-preview', workflowName: 'Deploy preview', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const approvedPr = {
   number: 1234, state: 'OPEN', isCrossRepository: false, headRefOid: sha,
   comments: [{ author: { login: 'github-actions' }, body: preview }],
   statusCheckRollup: [check],
 };
-const previewOrigin = 'https://pr-1234.mirai-crm.dev';
-const crmItem = [{ href: 'https://app.mirai-crm.dev/login', primary: true }];
-const previewArgs = ['--crm-pr', '1234'];
+const previewOrigin = 'https://pr-1234.example.com';
+const appItem = [{ href: 'https://app.example.com/login', primary: true }];
+const previewArgs = ['--preview', 'example', '1234'];
+const allowlistError = '許可リスト（previews.local.json）に有効な設定がありません。利用者に確認してください。';
+const exampleEntry = {
+  appOrigin: 'https://app.example.com', repo: 'github.com/example-org/example-app', previewOrigin: 'https://pr-{number}.example.com',
+  loginPath: '/login', workflow: 'Deploy preview', check: 'deploy-preview',
+};
+const allowlist = (entry = exampleEntry) => JSON.stringify({ example: entry });
 
-const run = async (t, { origin = 'https://example.com', pagePath = '/login', selector = '#code', fields = [{ type: 'OTP', totp: '123456' }], urls = [{ href: 'https://example.com/login' }], args = [], pr = approvedPr, env = {} } = {}) => {
+// 各テストは scripts/ を一時ディレクトリにコピーし、そこに許可リストを書いて実行する
+const run = async (t, { origin = 'https://example.com', pagePath = '/login', selector = '#code', fields = [{ type: 'OTP', totp: '123456' }], urls = [{ href: 'https://example.com/login' }], args = [], pr = approvedPr, env = {}, config = allowlist() } = {}) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fill-totp-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const item = JSON.stringify({ urls, fields });
+  const bin = path.join(dir, 'bin');
   const log = path.join(dir, 'log');
-  await writeFile(path.join(dir, 'op'), `#!/usr/bin/env node\nconsole.log(${JSON.stringify(item)});\n`);
-  await writeFile(path.join(dir, 'terminal-browser'), browser);
-  await writeFile(path.join(dir, 'gh'), gh);
+  await cp(scriptsDir, path.join(dir, 'scripts'), { recursive: true });
+  // null のときは許可リストがない状態にする
+  if (config !== null) await writeFile(path.join(dir, 'previews.local.json'), config);
+  await mkdir(bin);
+  const item = JSON.stringify({ urls, fields });
+  await writeFile(path.join(bin, 'op'), op(item));
+  await writeFile(path.join(bin, 'terminal-browser'), browser);
+  await writeFile(path.join(bin, 'gh'), gh);
   await writeFile(`${log}.pr`, JSON.stringify(pr));
-  await Promise.all(['op', 'terminal-browser', 'gh'].map((name) => chmod(path.join(dir, name), 0o755)));
-  const result = spawnSync(script, ['key-1', 'item', selector, ...args], {
-    encoding: 'utf8', timeout: 5000, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, PAGE_ORIGIN: origin, PAGE_PATH: pagePath, LOG: log, ...env },
+  await Promise.all(['op', 'terminal-browser', 'gh'].map((name) => chmod(path.join(bin, name), 0o755)));
+  const result = spawnSync(path.join(dir, 'scripts', 'fill-totp.mjs'), ['key-1', 'item', selector, ...args], {
+    encoding: 'utf8', timeout: 5000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PAGE_ORIGIN: origin, PAGE_PATH: pagePath, LOG: log, ...env },
   });
   const read = (name) => readFile(`${log}.${name}`, 'utf8').catch(() => undefined);
-  return { ...result, value: await read('value'), argv: await read('argv'), gh: await read('gh') };
+  return { ...result, value: await read('value'), argv: await read('argv'), gh: await read('gh'), op: await read('op') };
 };
 
 test('fills the code without exposing it in arguments or output', async (t) => {
@@ -105,23 +124,44 @@ test('fails when the input or the TOTP is missing', async (t) => {
 });
 
 test('fills the TOTP on the approved preview login page without exposing it', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: crmItem, args: previewArgs });
+  const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs });
   assert.equal(result.status, 0);
   assert.equal(result.value, '123456');
-  assert.equal(result.gh, 'pr view 1234 --repo github.com/zero-color/crm --json number,state,isCrossRepository,headRefOid,comments,statusCheckRollup');
+  assert.equal(result.gh, 'pr view 1234 --repo github.com/example-org/example-app --json number,state,isCrossRepository,headRefOid,comments,statusCheckRollup');
   assert.equal(`${result.argv}${result.gh}${result.stdout}${result.stderr}`.includes('123456'), false);
 });
 
-test('does not use the preview origin without --crm-pr', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: crmItem });
+test('fills a registered site without an allowlist', async (t) => {
+  const result = await run(t, { config: null });
+  assert.equal(result.status, 0);
+  assert.equal(result.value, '123456');
+});
+
+test('uses only the named allowlist entry', async (t) => {
+  const other = { ...exampleEntry, appOrigin: 'https://app.example.net', repo: 'github.com/example-org/other-app', previewOrigin: 'https://pr-{number}.example.net' };
+  const origin = 'https://pr-1234.example.net';
+  const pr = { ...approvedPr, comments: [{ ...approvedPr.comments[0], body: preview.replace(previewOrigin, origin) }] };
+  const options = { origin, pr, config: JSON.stringify({ example: exampleEntry, other }), args: ['--preview', 'other', '1234'] };
+
+  const matched = await run(t, { ...options, urls: [{ href: 'https://app.example.net/login' }] });
+  const mismatched = await run(t, { ...options, urls: appItem });
+
+  assert.equal(matched.value, '123456');
+  assert.match(matched.gh, /--repo github\.com\/example-org\/other-app /);
+  assert.equal(mismatched.status, 1);
+  assert.equal(mismatched.value, undefined);
+});
+
+test('does not use the preview origin without --preview', async (t) => {
+  const result = await run(t, { origin: previewOrigin, urls: appItem });
   assert.equal(result.status, 1);
   assert.equal(result.value, undefined);
   assert.equal(result.gh, undefined);
 });
 
-test('rejects other origins in PR mode, including the app and lookalike hosts', async (t) => {
-  for (const origin of ['https://app.mirai-crm.dev', 'https://pr-1235.mirai-crm.dev', 'https://pr-1234.mirai-crm.dev.evil.test', 'https://pr-1234-mirai-crm.dev', 'http://pr-1234.mirai-crm.dev']) {
-    const result = await run(t, { origin, urls: crmItem, args: previewArgs });
+test('rejects other origins in preview mode, including the app and lookalike hosts', async (t) => {
+  for (const origin of ['https://app.example.com', 'https://pr-1235.example.com', 'https://pr-1234.example.com.evil.test', 'https://pr-1234-example.com', 'http://pr-1234.example.com']) {
+    const result = await run(t, { origin, urls: appItem, args: previewArgs });
     assert.equal(result.status, 1, origin);
     assert.equal(result.value, undefined, origin);
   }
@@ -129,29 +169,63 @@ test('rejects other origins in PR mode, including the app and lookalike hosts', 
 
 test('rejects other paths on the approved preview origin', async (t) => {
   for (const pagePath of ['/', '/login/', '/logout', '/Login']) {
-    const result = await run(t, { origin: previewOrigin, pagePath, urls: crmItem, args: previewArgs });
+    const result = await run(t, { origin: previewOrigin, pagePath, urls: appItem, args: previewArgs });
     assert.equal(result.status, 1, pagePath);
     assert.equal(result.value, undefined, pagePath);
     assert.doesNotMatch(result.stderr, /追加/);
   }
 });
 
-test('rejects a PR when the item has no https CRM app origin', async (t) => {
-  for (const href of ['https://example.com/login', 'http://app.mirai-crm.dev/login', 'https://app.mirai-crm.dev.evil.test/login']) {
+test('rejects a preview when the item has no https app origin', async (t) => {
+  for (const href of ['https://example.com/login', 'http://app.example.com/login', 'https://app.example.com.evil.test/login']) {
     const result = await run(t, { origin: previewOrigin, urls: [{ href }], args: previewArgs });
     assert.equal(result.status, 1, href);
     assert.equal(result.value, undefined, href);
   }
 });
 
-test('rejects malformed PR arguments before calling gh', async (t) => {
+test('rejects a preview without a usable allowlist entry before calling gh or op', async (t) => {
+  const cases = [
+    { config: null },
+    { config: '{' },
+    { config: allowlist(), args: ['--preview', 'other', '1234'] },
+    { config: allowlist(), args: ['--preview', '__proto__', '1234'] },
+    { config: JSON.stringify({ example: { ...exampleEntry, workflow: undefined } }) },
+    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr.example.com' }) },
+    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr-{number}.example.com/{number}' }) },
+    { config: allowlist({ ...exampleEntry, appOrigin: 'http://app.example.com' }) },
+    { config: allowlist({ ...exampleEntry, appOrigin: 'https://*.example.com' }) },
+    { config: allowlist({ ...exampleEntry, previewOrigin: 'https://pr-{number}.*.example.com' }) },
+    { config: allowlist({ ...exampleEntry, loginPath: 'login' }) },
+    { config: allowlist({ ...exampleEntry, loginPath: '/login?next=/' }) },
+    { config: allowlist({ ...exampleEntry, loginPath: '//evil.example.test/login' }) },
+    { config: allowlist({ ...exampleEntry, loginPath: '/login/../logout' }) },
+    { config: allowlist({ ...exampleEntry, loginPath: '//[' }) },
+    { config: allowlist({ ...exampleEntry, repo: 'example-org/example-app' }) },
+    { config: allowlist({ ...exampleEntry, repo: 'github.example.test/example-org/example-app' }) },
+  ];
+  for (const { config, args = previewArgs } of cases) {
+    const result = await run(t, { config, args, urls: appItem });
+    const label = JSON.stringify({ config, args });
+    assert.equal(result.status, 1, label);
+    assert.equal(result.stderr.trim(), allowlistError, label);
+    assert.equal(result.op, undefined, label);
+    assert.equal(result.gh, undefined, label);
+    assert.equal(result.argv, undefined, label);
+    assert.equal(result.value, undefined, label);
+  }
+});
+
+test('rejects malformed preview arguments before calling gh', async (t) => {
   const invalid = [
-    ['--crm-pr'], ['--crm-pr', ''], ['--crm-pr', '0'], ['--crm-pr', '01234'], ['--crm-pr', '12a'], ['--crm-pr', '-1'],
-    ['--crm-pr', '1.5'], ['--crm-pr', '+1234'], ['--crm-pr', 'https://pr-1234.mirai-crm.dev'], ['--crm-pr', '99999999999999999999'],
-    ['--pr', '1234'], ['--crm-pr', '1234', '--crm-pr', '1235'], ['--crm-pr', '1234', 'extra'],
+    ['--preview'], ['--preview', 'example'], ['--preview', 'example', ''], ['--preview', 'example', '0'], ['--preview', 'example', '01234'],
+    ['--preview', 'example', '12a'], ['--preview', 'example', '-1'], ['--preview', 'example', '1.5'], ['--preview', 'example', '+1234'],
+    ['--preview', 'example', 'https://pr-1234.example.com'], ['--preview', 'example', '99999999999999999999'],
+    ['--pr', 'example', '1234'], ['--preview', 'example', '1234', 'extra'],
+    ['--preview', 'example', '1234', '--preview', 'example', '1235'],
   ];
   for (const args of invalid) {
-    const result = await run(t, { origin: previewOrigin, urls: crmItem, args });
+    const result = await run(t, { origin: previewOrigin, urls: appItem, args });
     assert.equal(result.status, 1, JSON.stringify(args));
     assert.equal(result.gh, undefined, JSON.stringify(args));
     assert.equal(result.value, undefined, JSON.stringify(args));
@@ -176,14 +250,14 @@ test('rejects a PR that fails any check on the GitHub data', async (t) => {
     { statusCheckRollup: [] },
   ];
   for (const override of rejected) {
-    const result = await run(t, { origin: previewOrigin, urls: crmItem, args: previewArgs, pr: { ...approvedPr, ...override } });
+    const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs, pr: { ...approvedPr, ...override } });
     assert.equal(result.status, 1, JSON.stringify(override));
     assert.equal(result.value, undefined, JSON.stringify(override));
   }
 });
 
 test('rejects when gh fails and hides its output', async (t) => {
-  const result = await run(t, { origin: previewOrigin, urls: crmItem, args: previewArgs, env: { GH_FAIL: '1' } });
+  const result = await run(t, { origin: previewOrigin, urls: appItem, args: previewArgs, env: { GH_FAIL: '1' } });
   assert.equal(result.status, 1);
   assert.equal(result.value, undefined);
   assert.equal(`${result.stdout}${result.stderr}`.includes('gh secret'), false);

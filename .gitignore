@@ -46,3 +46,6 @@ pi/agent/models-store.json
 
 # Claude が自動同期するスキル（再配布できないものを含む）
 claude/skills/synced/
+
+# terminal-browser の PR プレビュー許可リスト（接続先を含むためローカル専用）
+/skills/terminal-browser/previews.local.json
