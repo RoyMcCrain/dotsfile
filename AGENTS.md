@@ -44,11 +44,6 @@ rm -fr ~/.cache/goda-pm ~/.cache/nvim/goda-{pm,cmp,fi}  # Clear plugins and buil
 # Then: start Neovim, wait for the state, restart, :PmInstall, restart
 ```
 
-### AI Commit (LM Studio)
-```bash
-./scripts/ai-commit.sh   # Generate commit message (requires LM Studio on port 1234)
-```
-
 ## Structure
 
 - `/nvim/` - Neovim config
