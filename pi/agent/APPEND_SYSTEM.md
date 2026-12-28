@@ -29,9 +29,8 @@
 
 ## Browser Automation Rules
 
-- cmux 内での日常的な UI 確認、スクリーンショット、画面操作には、WKWebView の機能で足りる限り `cmux-browser` skill を優先する。
-- Rex 内（`REX_BLOCK` があり、`terminal-browser` コマンドが使える）での同じ作業には `terminal-browser` skill を優先する。viewport 変更・HAR・trace もこれで行ってよい。別オリジンの iframe 内は読み取りも操作もできないため、その場合は Playwright を使う。
-- Playwright は、Playwright E2E テスト、Chromium 固有・クロスブラウザ確認、viewport/device emulation、network mocking、trace/video、CDP 専用機能、別オリジンの iframe 内の操作が必要な場合だけ使う。`cmux-browser` も `terminal-browser` も使えない場合は Playwright をフォールバックとしてよい。
+- Rex 内（`REX_BLOCK` があり、`terminal-browser` コマンドが使える）での日常的な UI 確認、スクリーンショット、画面操作には `terminal-browser` skill を優先する。viewport 変更・HAR・trace もこれで行ってよい。別オリジンの iframe 内は読み取りも操作もできないため、その場合は Playwright を使う。
+- Playwright は、Playwright E2E テスト、Chromium 固有・クロスブラウザ確認、viewport/device emulation、network mocking、trace/video、CDP 専用機能、別オリジンの iframe 内の操作が必要な場合だけ使う。`terminal-browser` が使えない場合は Playwright をフォールバックとしてよい。
 - すべての Playwright 利用（API・wrapper・CLI）は isolated session/profile を使う。ユーザーが明示しない限り、通常利用中の Chrome へ CDP/extension で attach したり、その profile を再利用したりしない。`playwright-cli` を使う場合は named isolated session を作り、同じタスク内で必ず `close` する。
 - 外部 Web コンテンツの検索・調査はこの規則の対象外で、引き続き Web Research Rules に従う。
 

@@ -233,7 +233,7 @@ open report.html          # macOS
 xdg-open report.html      # Linux
 ```
 
-cmux markdown ではなく **HTML ファイル** を直接開く。
+Markdown ではなく **HTML ファイル** を直接開く。
 
 ## Edge cases
 
@@ -276,4 +276,3 @@ cmux markdown ではなく **HTML ファイル** を直接開く。
   review 依頼向け）
 - `/review-verify` — 裏取りパケットの事実確認自動化（Stage
   3）。**レビュー完了後のみ**
-- `/cmux-markdown` — plan 表示（本 skill の HTML レポートとは別）

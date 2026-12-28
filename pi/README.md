@@ -408,7 +408,6 @@ its matching
 | `timeline.ts`                   | Track local task progress and automatic tool activity with `timeline_tasks` / `/timeline`. |
 | `openrouter-balance.ts` (disabled) | Show OpenRouter prepaid balance in Pi's status bar. Refresh with `/openrouter-balance`. |
 | `auto-continue-after-compact.ts` (disabled) | Automatically continue after compaction. |
-| `cmux-session-name.ts`          | Sync unnamed Pi session names from the caller cmux workspace `custom_title` for `/resume` search. |
 | `rex-session-context.ts`        | In the Rex TUI, syncs task titles and progress to the session and owner tab. Foreground Pi enables separate nonfocusing tabs for impl, Grok web, and agy URL search; set `PI_REX_TASK_TABS=0` to opt out. Uses local Python 3.9+. |
 | `minimal-footer.ts`             | Replace the built-in footer's token/cache/cost chunk with a minimal footer (path, context, model + provider when several are available, thinking, statuses). Applies on `/reload`. |
 | `workspace-cd.ts`               | Fork/switch Pi session cwd after jj workspace setup (`switch_workspace_cwd` tool, `/workspace-cd`). |
@@ -522,33 +521,6 @@ clear stale status; manual refresh shows a short Japanese message on failure.
 Print, JSON, and RPC modes do not call the API. TUI without UI (`hasUI: false`)
 also skips the API.
 
-### cmux session names
-
-`cmux-session-name.ts` gives unnamed Pi sessions a display name from the caller
-cmux workspace's **custom title** (`custom_title` only — not the generated
-`title` such as `π - dotsfile`). This makes `/resume` searchable for sessions
-started via `/skill:jj-workspace` or other cmux task workflows.
-
-The sync runs on `session_start` (workspace already renamed before Pi starts)
-and once on the first `agent_settled` (common case where the agent renames the
-workspace during the first task). Each extension instance performs at most two
-cmux lookups total (startup plus first settled). Later `agent_settled` events do
-not query cmux again. Lookups are serialized so subprocesses never overlap.
-
-It scopes to `CMUX_WORKSPACE_ID`, queries `cmux workspace list --json`
-non-interactively via `pi.exec` (preferring `CMUX_BUNDLED_CLI_PATH`), and calls
-`pi.setSessionName()` with the normalized custom title.
-
-An automatic name assigned at startup can update once after the first task when
-the workspace `custom_title` changes. Existing manual Pi session names are
-preserved: a non-empty name that differs from the extension's last auto-assigned
-name is treated as manual (including resumed/stored session names). The
-extension re-checks after the async cmux lookup so a concurrent manual name is
-never overwritten. Custom titles are normalized before use: C0/C1 control
-characters are replaced with spaces, whitespace runs collapse to a single space,
-and the result is capped at 120 Unicode code points. Failures (missing cmux,
-timeout, malformed JSON, missing workspace/custom title) fail silently.
-
 ### workspace cwd switch
 
 `workspace-cd.ts` moves a **persisted** Pi session into another directory without
@@ -557,8 +529,7 @@ extension forks the current session with `SessionManager.forkFrom()` and switche
 to the fork via `ctx.switchSession()`.
 
 - **`switch_workspace_cwd` tool** — LLM-callable; used by `jj-workspace` as the
-  **final tool** after workspace creation, setup, and cmux `custom_title`/description
-  sync. Validates the destination path (`realpath`, must exist and be a directory),
+  **final tool** after workspace creation and setup. Validates the destination path (`realpath`, must exist and be a directory),
   requires a persisted source session (`getSessionFile()`), stores the canonical target
   in extension-local state, returns `terminate: true`, and does **not** queue a follow-up
   message. After the current run `agent_settled` and Pi is idle, dispatches internal
@@ -693,9 +664,6 @@ exposure is controlled by which runtime directory links the skill.
 | `firecrawl-agent` | `/skill:firecrawl-agent` | structured extraction |
 | `cross-research` | `/skill:cross-research` | Grok Web Search lead + agy URL-candidate search + targeted Firecrawl 並列検証 |
 | `antigravity-research` | `/skill:antigravity-research` | agy のみ（未検証サマリ、URL 候補検索の補完・フォールバック） |
-
-**cmux** (20 skills): `cmux`, `cmux-architecture`, … — all under `skills/`
-and auto-discovered by `list_shared_agent_skills.sh`.
 
 Model IDs for review/impl roles: `pi/agent/model-roles.json` →
 `resolve-model.sh` (never hardcode in skills).

@@ -88,9 +88,6 @@ abbr -p anywhere gp 'git push'
 abbr -p anywhere gpc 'git push -c @'
 abbr -p anywhere gf 'git fetch'
 
-# cmux
-abbr claudet 'cmux claude-teams'
-
 # Fish specific
 abbr sf 'source ~/.config/fish/config.fish'
 abbr rc 'restore-command'  # 保存したコマンドを復元

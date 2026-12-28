@@ -14,7 +14,7 @@ Hard requirements for every agent in this environment (not Pi-only).
 
 ## GitHub PR Screenshot Attachments
 
-When a user requests screenshot attachments on a GitHub PR, use the installed `gh` CLI: `gh pr create ... --attach './screenshot.png#UI state'` for a new PR or `gh pr edit <number> --attach './screenshot.png#UI state'` for an existing PR. Do not use cmux-browser or Playwright for GitHub upload unless explicitly requested; if CLI attachment is unavailable or fails, report it rather than falling back to browser upload. See the canonical shared policy: `claude/rules/browser-automation.md`.
+When a user requests screenshot attachments on a GitHub PR, use the installed `gh` CLI: `gh pr create ... --attach './screenshot.png#UI state'` for a new PR or `gh pr edit <number> --attach './screenshot.png#UI state'` for an existing PR. Do not use a browser for GitHub upload unless explicitly requested; if CLI attachment is unavailable or fails, report it rather than falling back to browser upload. See the canonical shared policy: `claude/rules/browser-automation.md`.
 
 ## Commands
 

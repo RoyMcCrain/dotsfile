@@ -100,7 +100,7 @@ EOF
 - 新規 PR: `gh pr create ... --attach './screenshot.png#UI state'`。
 - 既存 PR: `gh pr edit <number> --attach './screenshot.png#UI state'`。本文を差し替えずに添付を追加できる。
 - 複数ファイルは `--attach` を繰り返す。
-- 添付のために cmux-browser / Playwright で GitHub を開かない。撮影には既存のブラウザールールを使う。CLI が未対応・失敗したら報告し、ブラウザー添付はユーザーが明示した場合に限る。
+- 撮影には既存のブラウザールールを使う。CLI が未対応・失敗したら報告し、ブラウザー添付はユーザーが明示した場合に限る。
 - 作成・更新が非ゼロ終了でも PR が成功している場合がある。作成を再試行する前に出力された URL や既存 PR を確認し、重複作成を避ける。
 - PR が作成済みなら `gh pr view <number> --json body` で添付状況を確認し、未添付と確認できたファイルだけを `gh pr edit <number> --attach <file>` で追加する。確認できない・再試行でも失敗する場合は PR URL と「添付未完了」を明示し、添付完了とは報告しない。
 

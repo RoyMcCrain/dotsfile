@@ -172,4 +172,3 @@ secret ファイルは read しない。`collect_sanitized_patch.sh` の secret 
 - `/review-report` — 同じ `report.json` / `report.html` にレビュー結果を追加
 - `/review-verify` — レビュー後の裏取り。実装のみレポートでは使わない
 - `/parallel-review` — 通常サイズの並行レビュー
-- `/cmux-markdown` — plan 表示（本 skill の HTML レポートとは別）

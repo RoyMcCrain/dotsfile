@@ -91,6 +91,45 @@ expected_agents() {
 	printf 'synthetic %s base\n' "$base"
 }
 
+prepare_brew() {
+	stub_kernel "$1"
+	mkdir -p "$REPO/brew"
+	cp "$BATS_TEST_DIRNAME/../../brew/brew.env" "$REPO/brew/brew.env"
+}
+
+@test 'macOS setup installs Homebrew cask policy at the default path' {
+	prepare_brew Darwin
+
+	run_setup
+
+	[ "$(readlink "$HOME_FIXTURE/.homebrew/brew.env")" = "$(realpath "$REPO")/brew/brew.env" ]
+	printf '%s\n' 'HOMEBREW_FORBIDDEN_TAPS=homebrew/core' 'HOMEBREW_DISABLE_LOAD_FORMULA=1' |
+		cmp - "$HOME_FIXTURE/.homebrew/brew.env"
+}
+
+@test 'macOS setup installs Homebrew cask policy under custom XDG config home' {
+	prepare_brew Darwin
+	custom_xdg="$HOME_FIXTURE/custom-config"
+	brew_xdg="$HOME_FIXTURE/brew-config"
+
+	env -i HOME="$HOME_FIXTURE" PATH="$PATH" XDG_CONFIG_HOME="$custom_xdg" HOMEBREW_XDG_CONFIG_HOME="$brew_xdg" bash "$REPO/scripts/build_env/setup.sh"
+
+	[ "$(readlink "$custom_xdg/homebrew/brew.env")" = "$(realpath "$REPO")/brew/brew.env" ]
+	[ ! -e "$brew_xdg/homebrew/brew.env" ]
+	[ ! -e "$HOME_FIXTURE/.homebrew/brew.env" ]
+
+	env -i HOME="$HOME_FIXTURE" PATH="$PATH" HOMEBREW_XDG_CONFIG_HOME="$brew_xdg" bash "$REPO/scripts/build_env/setup.sh"
+	[ "$(readlink "$brew_xdg/homebrew/brew.env")" = "$(realpath "$REPO")/brew/brew.env" ]
+}
+
+@test 'Linux setup does not install Homebrew cask policy' {
+	prepare_brew Linux
+
+	run_setup
+
+	[ ! -e "$HOME_FIXTURE/.homebrew/brew.env" ]
+}
+
 @test 'fresh setup delivers Codex native overrides to Pi and Codex and preserves user-owned Codex dirs' {
 	mkdir -p "$HOME_FIXTURE/.codex/skills/codex-review" "$HOME_FIXTURE/.codex/skills/sample" "$HOME_FIXTURE/.agents/skills"
 	printf 'user data\n' >"$HOME_FIXTURE/.codex/skills/codex-review/data"
@@ -350,14 +389,15 @@ EOF
 }
 
 @test 'retired exact repository links are removed from both skill roots only' {
-	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$TEST_ROOT/foreign"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
+	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$HOME_FIXTURE/.config" "$TEST_ROOT/foreign"
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki cmux cmux-browser; do
 		[[ $name == large-diff-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.agents/skills/$name"
 		[[ $name == cursor-review ]] || ln -s "$(realpath "$REPO")/skills/$name" "$HOME_FIXTURE/.codex/skills/$name"
 	done
 	rm "$HOME_FIXTURE/.agents/skills/cursor" "$HOME_FIXTURE/.codex/skills/fugu"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.agents/skills/cursor"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.codex/skills/fugu"
+	ln -s "$(realpath "$REPO")/cmux" "$HOME_FIXTURE/.config/cmux"
 	mkdir -p "$HOME_FIXTURE/.agents/skills/large-diff-review" "$HOME_FIXTURE/.codex/skills/cursor-review"
 	printf 'agent data\n' >"$HOME_FIXTURE/.agents/skills/large-diff-review/data"
 	printf 'codex data\n' >"$HOME_FIXTURE/.codex/skills/cursor-review/data"
@@ -370,7 +410,9 @@ EOF
 	[ "$(readlink "$HOME_FIXTURE/.codex/skills/fugu")" = "$TEST_ROOT/foreign" ]
 	[ "$(cat "$HOME_FIXTURE/.agents/skills/large-diff-review/data")" = 'agent data' ]
 	[ "$(cat "$HOME_FIXTURE/.codex/skills/cursor-review/data")" = 'codex data' ]
-	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
+	[ ! -e "$HOME_FIXTURE/.config/cmux" ]
+	[ ! -L "$HOME_FIXTURE/.config/cmux" ]
+	for name in grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki cmux cmux-browser; do
 		[ ! -e "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -L "$HOME_FIXTURE/.agents/skills/$name" ]
 		[ ! -e "$HOME_FIXTURE/.codex/skills/$name" ]
@@ -459,7 +501,9 @@ EOF
 	[ -L "$runtime" ]
 }
 
-@test 'setup preserves foreign retired skill links and non-owned AGY agents' {
+@test 'setup preserves foreign links and non-owned AGY agents' {
+	mkdir -p "$HOME_FIXTURE/.config"
+	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.config/cmux"
 	mkdir -p "$HOME_FIXTURE/.agents/skills" "$HOME_FIXTURE/.codex/skills" "$HOME_FIXTURE/.gemini/config/agents/patch-reviewer" "$TEST_ROOT/foreign"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.agents/skills/jj"
 	ln -s "$TEST_ROOT/foreign" "$HOME_FIXTURE/.codex/skills/jj"
@@ -467,6 +511,7 @@ EOF
 	mkdir -p "$HOME_FIXTURE/.gemini/config/agents/regular-agent"
 	printf 'regular agent\n' >"$HOME_FIXTURE/.gemini/config/agents/regular-agent/agent.md"
 	run_setup
+	[ "$(readlink "$HOME_FIXTURE/.config/cmux")" = "$TEST_ROOT/foreign" ]
 	[ -L "$HOME_FIXTURE/.agents/skills/jj" ]
 	[ "$(readlink "$HOME_FIXTURE/.agents/skills/jj")" = "$TEST_ROOT/foreign" ]
 	[ -L "$HOME_FIXTURE/.codex/skills/jj" ]

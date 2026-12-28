@@ -56,7 +56,7 @@
 - macOS / fish / jj のための runtime 追加や devbox package 追加は不要。jj
   コマンドを実行する機能もない。
 - `implementation-report` / `review-report`
-  は実装・差分の検証レポート、`cmux-markdown` は表示用。ELI5
+  は実装や差分の検証レポートを作る。ELI5
   の「読者に合わせた解説」とは目的が異なるが、出力を HTML
   化・表示する機能を置き換えはしない。
 - instructions は英語で、README

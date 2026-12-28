@@ -26,8 +26,7 @@ skill を明示したい場合は
 
 `/explain` または `/explain <対象・重点>`
 で、変更の目的や仕組みを把握するための解説資料を作れます。これはコードレビューではなく、レビュー前に人が変更を理解するための入口です。Markdown
-と HTML を作り、通常の explainer 手順に従って HTML を cmux
-で開きます。レビュー所見や合格判定は作らず、自動レビューも実行しません。
+と HTML を作り、通常の explainer 手順に従って納品します。レビュー所見や合格判定は作らず、自動レビューも実行しません。
 
 ## 初回セットアップ
 
@@ -52,29 +51,13 @@ wrapper が `EXPLAINER_RUNTIME`
 は既定では含みません。必要に応じ、explainer の専用 runtime
 にだけ追加してください。
 
-## cmux で解説をプレビューする
+## HTML のプレビュー
 
-検証後、生成 HTML（通常は `<doc-dir>/dist/index.html`）を cmux
-ブラウザーで開きます。Markdown しかない場合は、たとえば
-`bash skills/explainer/scripts/run.sh build <doc-dir>/README.md` で HTML
-を生成します。すでに検証済み HTML があれば再ビルド不要です。本は目次 README
-と全章を順番どおり build し、章ナビを保ちます。本文 Markdown
-はそのままブラウザーに渡さないでください。
+検証後、生成 HTML（通常は `<doc-dir>/dist/index.html`）を任意でプレビューできます。Markdown しかない場合は、たとえば `bash skills/explainer/scripts/run.sh build <doc-dir>/README.md` で HTML を生成します。すでに検証済み HTML があれば再ビルド不要です。本は目次 README と全章を順番どおり build し、章ナビを保ちます。本文 Markdown はそのままブラウザーに渡さないでください。
 
-UI 操作の前に `CMUX_WORKSPACE_ID` が空でないこと、`cmux`
-が使えること、`cmux ping`
-が成功することを確認します。どれかを満たさなければ、Markdown / HTML
-のパスと理由を伝えます。caller workspace の配置と右側 helper pane の再利用は
-[`cmux-workspace`](../cmux-workspace/SKILL.md)、surface を開いた後の URL /
-本文確認は [`cmux-browser`](../cmux-browser/SKILL.md) に従います。別 workspace
-を推測したり、外部ブラウザーや公開サーバーに切り替えたりしません。詳しい file
-URL の作り方、surface の選択と確認手順は
-[`explainer` の「9. 渡す」](SKILL.md#9-渡す) を参照してください。
+プレビューできる Rex 環境では [`terminal-browser`](../terminal-browser/SKILL.md) の手順を使い、フォーカスを奪わない専用ペインで表示結果を確認します。`REX_BLOCK` が空の場合、`terminal-browser` コマンドがない場合、file URL を開けない場合は、表示できない理由を伝えます。サーバーは起動せず、別のブラウザーにも切り替えません。file URL の作成方法と検証・プレビューの区別は [`explainer` の「9. 渡す」](SKILL.md#9-渡す) を参照してください。
 
-プレビューは検証を意味しません。Markdown と HTML のパス、実際の cmux
-表示結果、`VERIFIED` の有無と検証範囲を報告します。`cmux markdown open`
-は編集・live reload 用の任意機能で、標準の納品は cmux ブラウザーで開く HTML
-です。
+プレビューは検証を意味しません。Markdown と HTML のパス、実際に表示できたか、`VERIFIED` の有無と検証範囲を報告します。
 
 ## 同梱例と更新記録
 

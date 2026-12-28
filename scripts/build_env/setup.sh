@@ -33,7 +33,7 @@ link_managed() {
 	ln -s -- "$source" "$destination"
 }
 
-# cmux and other tools add hooks to the same file, so replace only the hooks this repository owns.
+# Other tools add hooks to the same file, so replace only the hooks this repository owns.
 setup_codex_hooks() {
 	local source="$BASE_DIR/codex/hooks.json" target="$HOME/.codex/hooks.json" current merged staged
 	[[ -f "$source" ]] || return 0
@@ -72,7 +72,12 @@ link_shared_skills() {
 			link_managed "$effective_source" "$HOME/.codex/skills/$name"
 		fi
 	done <<<"$shared_skill_inventory_text"
-	for name in cursor fugu large-diff-review cursor-review crm-postmortem grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki; do
+	for name in cursor fugu large-diff-review cursor-review crm-postmortem \
+		grok-review fugu-review muse-review add-key sync-key firecrawl-search devin-wiki \
+		cmux cmux-architecture cmux-backend cmux-browser cmux-custom-sidebar \
+		cmux-customization cmux-debugging cmux-dev-workflow cmux-diagnostics cmux-ghostty \
+		cmux-keyboard-shortcuts cmux-localization cmux-markdown cmux-release cmux-settings \
+		cmux-shared-behavior cmux-socket-policy cmux-task-name cmux-testing cmux-workspace; do
 		# Retired names should not remove foreign links or real user data.
 		for root in "$HOME/.agents/skills" "$HOME/.codex/skills"; do
 			[[ -L "$root/$name" && $(readlink "$root/$name") == "$BASE_DIR/skills/$name" ]] && rm -- "$root/$name"
@@ -95,6 +100,12 @@ for item in nvim gitconfig bash_profile zprofile; do
 	else link_managed "$BASE_DIR/$item" "$HOME/.$item"; fi
 done
 link_managed "$BASE_DIR/gitignore" "$HOME/.config/git/ignore"
+if [[ $(uname -s) == Darwin ]]; then
+	brew_xdg=${XDG_CONFIG_HOME:-${HOMEBREW_XDG_CONFIG_HOME:-}}
+	brew_dir="$HOME/.homebrew"
+	[[ -z "$brew_xdg" ]] || brew_dir="$brew_xdg/homebrew"
+	link_managed "$BASE_DIR/brew/brew.env" "$brew_dir/brew.env"
+fi
 
 # Opt in only on Macs/WSL prepared for 1Password signing. Never silently disable it on key loss.
 signing_key="$HOME/.ssh/1password-github.pub"
@@ -139,9 +150,11 @@ for item in flake.nix flake.lock versions.json; do
 	cp "$BASE_DIR/devbox/runtime-packages/$item" "$runtime_dir/$item"
 done
 
+cmux_config_link="$HOME/.config/cmux"
+if [[ -L "$cmux_config_link" && $(readlink "$cmux_config_link") == "$BASE_DIR/cmux" ]]; then rm -- "$cmux_config_link"; fi
+
 for spec in \
 	"$BASE_DIR/jjconfig.toml:$HOME/.config/jj/config.toml" \
-	"$BASE_DIR/cmux:$HOME/.config/cmux" \
 	"$BASE_DIR/ghostty:$HOME/.config/ghostty" \
 	"$BASE_DIR/rex:$HOME/.config/rex" \
 	"$BASE_DIR/ssh/config:$HOME/.ssh/config"; do
