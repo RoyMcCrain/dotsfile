@@ -135,19 +135,7 @@ if [[ -L "$oss_dev_link" && $(readlink "$oss_dev_link") == "$BASE_DIR/scripts/os
 devbox_dir="$HOME/.local/share/devbox/global/default"
 mkdir -p "$devbox_dir"
 link_managed "$BASE_DIR/devbox/devbox.json" "$devbox_dir/devbox.json"
-runtime_dir="$devbox_dir/runtime-packages"
-if [[ -L "$runtime_dir" ]]; then
-	say "refusing symlink runtime packages directory: $runtime_dir" >&2
-	exit 1
-fi
-mkdir -p "$runtime_dir"
-for item in flake.nix flake.lock versions.json; do
-	[[ ! -L "$runtime_dir/$item" ]] || {
-		say "refusing symlink runtime package file: $runtime_dir/$item" >&2
-		exit 1
-	}
-	cp "$BASE_DIR/devbox/runtime-packages/$item" "$runtime_dir/$item"
-done
+bash "$BASE_DIR/scripts/build_env/sync_runtime_packages.sh" "$BASE_DIR/devbox/runtime-packages" "$devbox_dir"
 
 # Retire only the links that setup used to create.
 for spec in \

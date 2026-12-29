@@ -36,10 +36,12 @@ devbox global rm <package>
 devbox global list
 ```
 
-環境の更新（パッケージ追加後）：
+環境の更新（パッケージ追加後、または pull 後）：
 ```bash
-refresh-global  # devboxが自動定義するalias
+refresh-global
 ```
+
+Fish と Zsh で `refresh-global` を実行すると、管理対象の global 設定に限り、リポジトリの runtime flake を同期してから環境を再計算する。すでに開いていたシェルでは、設定を再読み込みしてから初回の `refresh-global` を実行する。
 
 ### Runtime versions
 
@@ -53,7 +55,7 @@ Node.js 26、Bun、Eclipse Temurin JDK 21、terminal-browser は、`devbox/runti
 
 Bun は、公開から `versions.json` の `min_age_days`（3 日）を過ぎたリリースの中で最新のものを選ぶ。待機中の新しい版があれば、更新スクリプトの出力に表示される。セキュリティ修正などで急ぐときは `--now bun` で待機を無視できる。Node.js、Temurin、terminal-browser は待機なしで最新を選ぶ。
 
-Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。pull で `versions.json` が変わったときは、固定された版をそのまま入れる `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（配布元には問い合わせず、`versions.json` も書き換えない）。
+Node.js のメジャーバージョンは `versions.json` の `nodejs.major` で固定する。自動同期を使わず直接インストールするときは、pull で `versions.json` が変わった後に `./scripts/build_env/update_runtimes.sh --pinned --install` を使う（固定された版を入れ、配布元には問い合わせず、`versions.json` も書き換えない）。
 
 ### terminal-browser
 

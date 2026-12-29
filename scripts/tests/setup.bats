@@ -9,6 +9,7 @@ setup() {
 	BIN="$TEST_ROOT/bin"
 	mkdir -p "$REPO/scripts/build_env" "$REPO/scripts/obsidian" "$REPO/scripts" "$REPO/skills" "$REPO/codex/skills" "$REPO/devbox/runtime-packages" "$REPO/codex" "$REPO/pi/agent" "$HOME_FIXTURE" "$BIN"
 	cp "$BATS_TEST_DIRNAME/../build_env/setup.sh" "$REPO/scripts/build_env/"
+	cp "$BATS_TEST_DIRNAME/../build_env/sync_runtime_packages.sh" "$REPO/scripts/build_env/"
 	cp "$BATS_TEST_DIRNAME/../obsidian/obsidian-local" "$REPO/scripts/obsidian/"
 	cp "$BATS_TEST_DIRNAME/../build_env/setup_codex_config.sh" "$REPO/scripts/build_env/"
 	cp "$BATS_TEST_DIRNAME/../build_env/list_shared_agent_skills.sh" "$REPO/scripts/build_env/"

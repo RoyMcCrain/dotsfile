@@ -3,6 +3,14 @@
 # fish と同じ dev 環境(devbox global 由来のツール)はここで揃える。zsh は対話作業に使わないので zshrc は持たない。
 
 # devbox global tools (jj, go, gh, node, pnpm, ...)
+unalias refresh-global 2>/dev/null || :
+function refresh-global() {
+  local profile_dir="${${(%):-%x}:A:h}"
+  bash "$profile_dir/scripts/build_env/sync_runtime_packages.sh" || return
+  local env_lines
+  env_lines="$(devbox global shellenv --preserve-path-stack -r)" || return
+  eval "$env_lines" && hash -r
+}
 command -v devbox >/dev/null && eval "$(devbox global shellenv)"
 
 # 追加 PATH（cargo / ローカル bin / npm global / gcloud / windsurf）

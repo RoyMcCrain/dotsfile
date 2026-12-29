@@ -327,6 +327,112 @@ EOF
 	[[ "$output" == *marker:absent* ]]
 }
 
+# --- refresh-global ---
+
+prepare_runtime_refresh() {
+	local export_line=$1
+	local global_dir="$HOME/.local/share/devbox/global/default"
+	mkdir -p "$global_dir/runtime-packages"
+	ln -s "$REPO_ROOT/devbox/devbox.json" "$global_dir/devbox.json"
+	printf 'old flake\n' >"$global_dir/runtime-packages/flake.nix"
+	printf 'old lock\n' >"$global_dir/runtime-packages/flake.lock"
+	printf 'old versions\n' >"$global_dir/runtime-packages/versions.json"
+	cat >"$STUB_BIN/devbox" <<EOF
+#!/bin/sh
+if [ "\$1 \$2" = "global shellenv" ]; then
+  if [ "\$3 \$4" = "--preserve-path-stack -r" ]; then
+    : >'$TEST_ROOT/refresh-called'
+    for item in flake.nix flake.lock versions.json; do
+      cmp -s '$REPO_ROOT/devbox/runtime-packages/'"\$item" '$global_dir/runtime-packages/'"\$item" || exit 9
+    done
+    printf '%s\\n' '$export_line'
+  fi
+fi
+EOF
+	chmod +x "$STUB_BIN/devbox"
+}
+
+@test "fish refresh-global syncs linked runtimes before applying shellenv" {
+	link_repo_config
+	prepare_runtime_refresh 'export REFRESHED=yes'
+
+	run run_fish "
+		source '$HOME/.config/fish/config.fish'
+		not cmp -s '$REPO_ROOT/devbox/runtime-packages/flake.nix' '$HOME/.local/share/devbox/global/default/runtime-packages/flake.nix'
+		and not cmp -s '$REPO_ROOT/devbox/runtime-packages/flake.lock' '$HOME/.local/share/devbox/global/default/runtime-packages/flake.lock'
+		and not cmp -s '$REPO_ROOT/devbox/runtime-packages/versions.json' '$HOME/.local/share/devbox/global/default/runtime-packages/versions.json'
+		and refresh-global
+		and test \"\$REFRESHED\" = yes
+		and echo marker:refreshed
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:refreshed* ]]
+	[ -f "$TEST_ROOT/refresh-called" ]
+}
+
+@test "zsh refresh-global syncs linked runtimes before applying shellenv" {
+	prepare_runtime_refresh 'export REFRESHED=yes'
+
+	run run_zsh_profile "
+		alias refresh-global='false'
+		source '$REPO_ROOT/zprofile'
+		! cmp -s '$REPO_ROOT/devbox/runtime-packages/flake.nix' '$HOME/.local/share/devbox/global/default/runtime-packages/flake.nix' &&
+		! cmp -s '$REPO_ROOT/devbox/runtime-packages/flake.lock' '$HOME/.local/share/devbox/global/default/runtime-packages/flake.lock' &&
+		! cmp -s '$REPO_ROOT/devbox/runtime-packages/versions.json' '$HOME/.local/share/devbox/global/default/runtime-packages/versions.json' &&
+		eval refresh-global &&
+		[[ \$REFRESHED == yes ]] &&
+		echo marker:refreshed
+	"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:refreshed* ]]
+	[ -f "$TEST_ROOT/refresh-called" ]
+}
+
+@test "fish refresh-global does not recalculate after rejecting a symlink destination" {
+	link_repo_config
+	mkdir -p "$HOME/.local/share/devbox/global/default/runtime-packages" "$TEST_ROOT/outside"
+	ln -s "$REPO_ROOT/devbox/devbox.json" "$HOME/.local/share/devbox/global/default/devbox.json"
+	ln -s "$TEST_ROOT/outside/versions.json" "$HOME/.local/share/devbox/global/default/runtime-packages/versions.json"
+	cat >"$STUB_BIN/devbox" <<EOF
+#!/bin/sh
+if [ "\$1 \$2 \$3 \$4" = "global shellenv --preserve-path-stack -r" ]; then
+  : >'$TEST_ROOT/refresh-called'
+fi
+EOF
+	chmod +x "$STUB_BIN/devbox"
+
+	run run_fish "source '$HOME/.config/fish/config.fish'; refresh-global"
+
+	[ "$status" -ne 0 ]
+	[ -L "$HOME/.local/share/devbox/global/default/runtime-packages/versions.json" ]
+	[ ! -e "$TEST_ROOT/outside/versions.json" ]
+	[ ! -e "$TEST_ROOT/refresh-called" ]
+}
+
+@test "fish refresh-global leaves an unmanaged global config untouched" {
+	link_repo_config
+	mkdir -p "$HOME/.local/share/devbox/global/default/runtime-packages"
+	printf 'foreign config\n' >"$HOME/.local/share/devbox/global/default/devbox.json"
+	printf 'old flake\n' >"$HOME/.local/share/devbox/global/default/runtime-packages/flake.nix"
+	cat >"$STUB_BIN/devbox" <<EOF
+#!/bin/sh
+if [ "\$1 \$2" = "global shellenv" ] && [ "\$3 \$4" = "--preserve-path-stack -r" ]; then
+  : >'$TEST_ROOT/refresh-called'
+  printf '%s\\n' 'set -gx REFRESHED yes'
+fi
+EOF
+	chmod +x "$STUB_BIN/devbox"
+
+	run run_fish "source '$HOME/.config/fish/config.fish'; refresh-global; test \"\$REFRESHED\" = yes; and echo marker:refreshed"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *marker:refreshed* ]]
+	[ -f "$TEST_ROOT/refresh-called" ]
+	[ "$(<"$HOME/.local/share/devbox/global/default/runtime-packages/flake.nix")" = 'old flake' ]
+}
+
 # --- WSL gh wrapper PATH ---
 
 install_wsl_gh_wrapper() {

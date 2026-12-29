@@ -59,16 +59,7 @@ NIX_BIN=${NIX_BIN:-nix}
 DEVBOX_BIN=${DEVBOX_BIN:-devbox}
 VERSIONS=$RUNTIME_DIR/versions.json
 install_runtime() {
-	local runtime_dest item
-	runtime_dest=$DEVBOX_GLOBAL_DIR/runtime-packages
-	[[ ! -L $runtime_dest ]] || die "refusing symlink runtime packages directory: $runtime_dest"
-	mkdir -p -- "$runtime_dest"
-	for item in flake.nix flake.lock versions.json; do
-		[[ ! -L $runtime_dest/$item ]] || die "refusing symlink runtime package file: $runtime_dest/$item"
-	done
-	for item in flake.nix flake.lock versions.json; do
-		cp -- "$RUNTIME_DIR/$item" "$runtime_dest/$item"
-	done
+	bash "$SCRIPT_DIR/sync_runtime_packages.sh" "$RUNTIME_DIR" "$DEVBOX_GLOBAL_DIR"
 	"$DEVBOX_BIN" global install
 }
 if $pinned; then
