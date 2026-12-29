@@ -5,9 +5,35 @@ set -euo pipefail
 
 AUTH_PATH="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
 KEYCHAIN_SERVICE="${CLAUDE_CODE_KEYCHAIN_SERVICE:-Claude Code-credentials}"
+TEMP_AUTH=""
+
+cleanup() {
+	if [[ -n "$TEMP_AUTH" ]]; then
+		rm -f "$TEMP_AUTH"
+	fi
+}
+trap cleanup EXIT
+
+# Prints the single JSON value in the Keychain item, or nothing when it is not JSON.
+keychain_json() {
+	printf '%s' "$raw" | jq -cs 'if length == 1 then .[0] else error("expected one JSON value") end' 2>/dev/null
+}
+
+# Prints the auth.json path to write. A symlink resolves to its target.
+resolve_auth_path() {
+	if [[ -L "$AUTH_PATH" ]]; then
+		realpath "$AUTH_PATH" 2>/dev/null || return 1
+	else
+		printf '%s\n' "$AUTH_PATH"
+	fi
+}
 
 if ! command -v security >/dev/null 2>&1; then
 	echo "macOS Keychain (security) is required" >&2
+	exit 1
+fi
+if ! command -v jq >/dev/null 2>&1; then
+	echo "jq is required" >&2
 	exit 1
 fi
 
@@ -20,64 +46,79 @@ fi
 
 mkdir -p "$(dirname "$AUTH_PATH")"
 umask 077
-AUTH_PATH="$AUTH_PATH" RAW="$raw" python3 - <<'PY'
-import json, os, sys, time
-from pathlib import Path
 
-path = Path(os.environ["AUTH_PATH"])
-try:
-    data = json.loads(os.environ["RAW"])
-except json.JSONDecodeError as e:
-    print(f"Claude Code credentials are not valid JSON: {e}", file=sys.stderr)
-    sys.exit(1)
+keychain="$(keychain_json)" || keychain=""
+if [[ -z "$keychain" ]]; then
+	echo "Claude Code credentials are not valid JSON." >&2
+	exit 1
+fi
 
-oauth = data.get("claudeAiOauth")
-if not isinstance(oauth, dict):
-    print("Claude Code credentials have no claudeAiOauth entry.", file=sys.stderr)
-    print("Log in with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)", file=sys.stderr)
-    sys.exit(1)
+oauth="$(printf '%s' "$keychain" | jq -c 'if type == "object" then .claudeAiOauth else null end | select(type == "object")')" || oauth=""
+if [[ -z "$oauth" ]]; then
+	echo "Claude Code credentials have no claudeAiOauth entry." >&2
+	echo "Log in with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)" >&2
+	exit 1
+fi
 
-access = oauth.get("accessToken") or ""
-refresh = oauth.get("refreshToken") or ""
-expires = oauth.get("expiresAt")
-refresh_expires = oauth.get("refreshTokenExpiresAt")
+if ! printf '%s' "$oauth" | jq -e '
+	(.accessToken | type == "string" and . != "") and (.refreshToken | type == "string" and . != "")
+' >/dev/null; then
+	echo "Claude Code OAuth tokens are missing or cleared." >&2
+	echo "Re-login with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)" >&2
+	exit 1
+fi
 
-if not access or not refresh:
-    print("Claude Code OAuth tokens are missing or cleared.", file=sys.stderr)
-    print("Re-login with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)", file=sys.stderr)
-    sys.exit(1)
+now_ms=$(($(date +%s) * 1000))
+if printf '%s' "$oauth" | jq -e --argjson now "$now_ms" '
+	.refreshTokenExpiresAt | type == "number" and . <= $now
+' >/dev/null; then
+	echo "Claude Code refresh token is expired." >&2
+	echo "Re-login with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)" >&2
+	exit 1
+fi
 
-now_ms = int(time.time() * 1000)
-if isinstance(refresh_expires, (int, float)) and refresh_expires <= now_ms:
-    print("Claude Code refresh token is expired.", file=sys.stderr)
-    print("Re-login with Claude Code, or in pi: /login  →  Anthropic (Claude Pro/Max)", file=sys.stderr)
-    sys.exit(1)
+# Tokens stay on stdin. The default expiry is 24 hours from now.
+entry="$(printf '%s' "$oauth" | jq -c --argjson now "$now_ms" '
+	{
+		type: "oauth",
+		access: .accessToken,
+		refresh: .refreshToken,
+		expires: (if (.expiresAt | type) == "number" then (.expiresAt | floor) else $now + 86400000 end)
+	}
+	+ (if (.scopes | type) == "array" then {scopes: .scopes} else {} end)
+	+ (if (.subscriptionType | type) == "string" and .subscriptionType != "" then {subscriptionType: .subscriptionType} else {} end)
+')"
 
-if not isinstance(expires, (int, float)):
-    expires = now_ms + 24 * 3600 * 1000
+if ! AUTH_DEST="$(resolve_auth_path)"; then
+	echo "Cannot resolve the auth.json symlink: $AUTH_PATH" >&2
+	exit 1
+fi
 
-auth = {}
-if path.exists():
-    auth = json.loads(path.read_text())
+# shellcheck disable=SC2016 # $entry is a jq variable.
+merge_filter='if length == 1 and (.[0] | type) == "object" then .[0] + {anthropic: $entry[0]} else error("not an object") end'
+if [[ -e "$AUTH_DEST" ]]; then
+	existing="$(<"$AUTH_DEST")"
+else
+	existing='{}'
+fi
+# Both inputs hold tokens, so pass them through descriptors, not arguments.
+if ! merged="$(printf '%s' "$existing" | jq -cs --slurpfile entry <(printf '%s' "$entry") "$merge_filter" 2>/dev/null)"; then
+	echo "Existing auth.json is not a JSON object; leaving it unchanged: $AUTH_PATH" >&2
+	exit 1
+fi
 
-entry = {
-    "type": "oauth",
-    "access": access,
-    "refresh": refresh,
-    "expires": int(expires),
-}
-if isinstance(oauth.get("scopes"), list):
-    entry["scopes"] = oauth["scopes"]
-if oauth.get("subscriptionType"):
-    entry["subscriptionType"] = oauth["subscriptionType"]
+TEMP_AUTH="$(mktemp "$(dirname "$AUTH_DEST")/.auth.json.XXXXXX")"
+printf '%s' "$merged" | jq . >"$TEMP_AUTH"
+chmod 600 "$TEMP_AUTH"
+mv -f "$TEMP_AUTH" "$AUTH_DEST"
+TEMP_AUTH=""
 
-auth["anthropic"] = entry
-path.write_text(json.dumps(auth, indent=2) + "\n")
-path.chmod(0o600)
-
-age_h = (expires - now_ms) / 3600
-print(f"Synced Claude Pro/Max OAuth credentials into {path}")
-print(f"access token expires in {age_h:.1f}h (subscription={entry.get('subscriptionType', '?')})")
-if age_h < 0:
-    print("Note: access token is expired; Pi will refresh it on first use.")
-PY
+expires="$(printf '%s' "$entry" | jq -r '.expires')"
+subscription="$(printf '%s' "$entry" | jq -r '.subscriptionType // "?"')"
+expires_in_ms=$((expires - now_ms))
+age_h="$(jq -rn --argjson d "$expires_in_ms" '$d / 3600000')"
+echo "Synced Claude Pro/Max OAuth credentials into $AUTH_PATH"
+LC_ALL=C printf 'access token expires in %.1fh (subscription=%s)\n' "$age_h" "$subscription"
+if ((expires_in_ms < 0)); then
+	echo "Note: access token is expired; Pi will refresh it on first use."
+fi

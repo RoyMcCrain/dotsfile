@@ -6,6 +6,8 @@ FISH_LIB="$(dirname "$FISH_BIN")"
 TOOL_PATH="$FISH_LIB:/usr/bin:/bin"
 
 setup() {
+	SOCKET_PIDS=()
+	SOCKET_PATHS=()
 	TEST_ROOT="$BATS_TEST_TMPDIR/env-test"
 	HOME="$TEST_ROOT/home"
 	STUB_BIN="$TEST_ROOT/stub-bin"
@@ -18,6 +20,29 @@ setup() {
 	rm -f "$OP_CALL_LOG" "$SEC_CALL_LOG"
 	write_bootstrap
 	install_empty_fish_extras
+}
+
+teardown() {
+	local pid socket_path
+	for pid in "${SOCKET_PIDS[@]}"; do
+		kill "$pid" 2>/dev/null || true
+	done
+	for socket_path in "${SOCKET_PATHS[@]}"; do
+		rm -f "$socket_path"
+	done
+}
+
+# Keeps nc listening on a Unix socket until teardown. fish only checks that the socket file exists.
+listen_unix_socket() {
+	local dir=$1 name=$2 _
+	(cd "$dir" && exec nc -lU "$name" >/dev/null 2>&1) &
+	SOCKET_PIDS+=("$!")
+	SOCKET_PATHS+=("$dir/$name")
+	for _ in $(seq 50); do
+		[[ -S "$dir/$name" ]] && return 0
+		sleep 0.1
+	done
+	return 1
 }
 
 write_bootstrap() {
@@ -175,7 +200,7 @@ run_zsh_profile() {
 @test "fish uses the WSL 1Password socket and prefers the macOS socket when both exist" {
 	link_repo_config
 	write_devbox_fish_stub
-	(cd "$HOME" && python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind(".1password-ssh-agent.sock")')
+	listen_unix_socket "$HOME" .1password-ssh-agent.sock
 	run run_fish "source '$HOME/.config/fish/config.fish'; echo \"sock:\$SSH_AUTH_SOCK\""
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"sock:$HOME/.1password-ssh-agent.sock"* ]]
@@ -183,7 +208,7 @@ run_zsh_profile() {
 	local sock_dir="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t"
 	mkdir -p "$sock_dir"
 	# Bind relative to stay under the unix socket path length limit.
-	(cd "$sock_dir" && python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind("agent.sock")')
+	listen_unix_socket "$sock_dir" agent.sock
 
 	run run_fish "
 		set -gx SSH_AUTH_SOCK /tmp/launchd-default
