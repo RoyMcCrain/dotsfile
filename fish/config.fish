@@ -37,6 +37,12 @@ else if test -S ~/.1password-ssh-agent.sock
 end
 
 # devbox
+function refresh-global
+    set -l config_dir (path dirname (path resolve (status filename)))
+    bash "$config_dir/../scripts/build_env/sync_runtime_packages.sh"; or return $status
+    set -l env_lines (devbox global shellenv --preserve-path-stack -r); or return $status
+    printf '%s\\n' $env_lines | source
+end
 # SSH の Match exec が $SHELL を execve するため絶対パスを設定する（裸の "fish" だと exec 失敗）
 set -gx SHELL (status fish-path)
 devbox global shellenv | source
