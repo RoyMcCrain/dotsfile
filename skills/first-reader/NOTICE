@@ -4,12 +4,7 @@ https://github.com/Shubhamsaboo/awesome-llm-apps/tree/main/agent_skills/first-re
 (upstream commit f12ecedf337e4732bd5ec628a1ee5b666f0d1262), licensed under the Apache License 2.0 (see LICENSE).
 
 Changes in this copy (explainer project, 2026-09):
-- scripts/feed.ts: CJK-aware word counting (nwords) and 。！？ sentence ends,
+- scripts/feed.py: CJK-aware word counting (nwords) and 。！？ sentence ends,
   so Japanese drafts are chunked and paced like English ones.
-- Ported from Python to TypeScript on Bun in this copy: scripts/feed.ts,
-  ask.ts, recall.ts, room.ts, skim.ts, signals.ts, and the shared
-  scripts/lib.ts. Behaviour, CLI arguments, output text, exit codes, and file
-  layout are kept. Upstream updates to the Python scripts must be ported by hand.
 - Tests live in tests/first-reader/ of the explainer repository
   (test_first_reader.py adjusted for the new path; test_cjk.py added).
-- Tests in this copy are skills/first-reader/tests/*_test.ts (bun:test).

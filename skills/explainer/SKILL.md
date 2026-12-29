@@ -225,7 +225,7 @@ bash <skill>/scripts/run.sh figure <file> [--write]
 first-reader は書き直さない。読み手の証言を受けて、どこをどう直すかは explainer が決める。
 直したら `verify-doc.mjs` を再実行し、first-reader の `again` で同じ読み手に読ませ直す。
 書き手は下書きを全部読んでいるので、読み手は first-reader の手順どおり新しい読み手として扱う。利用環境の委任・安全ルールが優先される。
-`signals.ts` の信頼シグナルの数え方は英語向けで、日本語の資料ではほぼ 0 になる。日本語では trust ledger を自分の通読で判断する。
+`signals.py` の信頼シグナルの数え方は英語向けで、日本語の資料ではほぼ 0 になる。日本語では trust ledger を自分の通読で判断する。
 `.first-reader/` は資料の隣に作られる。git 管理しない。
 
 ### 9. 渡す

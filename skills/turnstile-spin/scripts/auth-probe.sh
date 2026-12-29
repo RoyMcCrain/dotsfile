@@ -5,11 +5,11 @@
 #   $CLOUDFLARE_API_TOKEN  (required)
 #   $CLOUDFLARE_ACCOUNT_ID (optional; if set, must be one of the token's accounts)
 #
-# Requires: bash, curl, jq, realpath. Optional: a user-approved WRANGLER_BIN for account enumeration.
+# Requires: bash, curl, python3. Optional: a user-approved WRANGLER_BIN for account enumeration.
 #
 # Outputs JSON to stdout, always exits 0. The agent reads `status`:
 #   "ok"                ; selected account passed the Turnstile Edit-scope probe
-#   "missing_token"     ; no token set, jq unavailable, or account enumeration failed
+#   "missing_token"     ; no token set, python3 unavailable, or account enumeration failed
 #   "missing_scope"     ; token lacks Account.Turnstile:Edit on the selected account
 #   "multiple_accounts" ; token covers >1 accounts and $CLOUDFLARE_ACCOUNT_ID is unset
 #   "account_mismatch"  ; $CLOUDFLARE_ACCOUNT_ID is set but is not in the token's accounts list
@@ -30,30 +30,9 @@ emit() {
   exit 0
 }
 
-path_resolution_failed() {
-  echo "auth-probe: could not resolve $1 with realpath." >&2
-  emit '{"status":"missing_token","reason":"path_resolution_failed"}'
-}
-
-# Prints the first x.y.z number that stands alone, as \b\d+\.\d+\.\d+\b matches it.
-extract_version() {
-  if [[ "$1" =~ (^|[^0-9A-Za-z_])([0-9]+\.[0-9]+\.[0-9]+)([^0-9A-Za-z_]|$) ]]; then
-    printf '%s\n' "${BASH_REMATCH[2]}"
-  fi
-}
-
-# Prints a HTTP status code as a number, or 0 when curl printed no number.
-http_number() {
-  if [[ "$1" =~ ^[0-9]+$ ]]; then
-    printf '%d\n' "$((10#$1))"
-  else
-    printf '0\n'
-  fi
-}
-
-if ! command -v jq >/dev/null 2>&1; then
-  echo "auth-probe: jq is required but not found in PATH." >&2
-  emit '{"status":"missing_token","reason":"jq_not_available"}'
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "auth-probe: python3 is required but not found in PATH." >&2
+  emit '{"status":"missing_token","reason":"python3_not_available"}'
 fi
 
 token="${CLOUDFLARE_API_TOKEN:-}"
@@ -69,7 +48,7 @@ if [[ ! "$token" =~ ^[A-Za-z0-9_-]+$ ]]; then
   emit '{"status":"missing_token","reason":"invalid_token_format"}'
 fi
 
-accounts_json="[]"
+accounts_json=""
 account_count=0
 
 if [ -n "${WRANGLER_BIN:-}" ]; then
@@ -78,13 +57,13 @@ if [ -n "${WRANGLER_BIN:-}" ]; then
     emit '{"status":"missing_token","reason":"invalid_wrangler_path"}'
   fi
 
-  wrangler_bin="$(realpath -- "$WRANGLER_BIN" 2>/dev/null)" || path_resolution_failed WRANGLER_BIN
+  wrangler_bin=$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WRANGLER_BIN")
   if [ "$wrangler_bin" != "$WRANGLER_BIN" ]; then
     echo "auth-probe: WRANGLER_BIN must be canonical, without symlinks." >&2
     emit '{"status":"missing_token","reason":"noncanonical_wrangler_path"}'
   fi
   if [ -n "${PROJECT_ROOT:-}" ]; then
-    project_root="$(realpath -- "$PROJECT_ROOT" 2>/dev/null)" || path_resolution_failed PROJECT_ROOT
+    project_root=$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$PROJECT_ROOT")
     if [[ "$wrangler_bin" == "$project_root" || "$wrangler_bin" == "$project_root/"* ]]; then
       echo "auth-probe: WRANGLER_BIN must be outside PROJECT_ROOT." >&2
       emit '{"status":"missing_token","reason":"project_local_wrangler"}'
@@ -95,7 +74,10 @@ if [ -n "${WRANGLER_BIN:-}" ]; then
     emit '{"status":"missing_token","reason":"missing_wrangler_version"}'
   fi
 
-  actual_version="$(extract_version "$("$wrangler_bin" --version 2>/dev/null)")"
+  actual_version=$(
+    "$wrangler_bin" --version 2>/dev/null |
+      python3 -I -c 'import re,sys; m=re.search(r"\b(\d+\.\d+\.\d+)\b", sys.stdin.read()); print(m.group(1) if m else "")'
+  )
   if [ "$actual_version" != "$WRANGLER_VERSION" ]; then
     echo "auth-probe: WRANGLER_BIN version does not match WRANGLER_VERSION." >&2
     emit '{"status":"missing_token","reason":"wrangler_version_mismatch"}'
@@ -103,15 +85,27 @@ if [ -n "${WRANGLER_BIN:-}" ]; then
 
   whoami_json=$(CLOUDFLARE_API_TOKEN="$token" "$wrangler_bin" whoami --json 2>/dev/null || true)
   if [ -n "$whoami_json" ] && [ "$(printf '%s' "$whoami_json" | head -c 1)" = "{" ]; then
-    accounts_json=$(printf '%s' "$whoami_json" |
-      jq -cs 'if length == 1 and (.[0].accounts | type) == "array" then .[0].accounts else [] end' 2>/dev/null || echo "[]")
-    account_count=$(jq 'length' <<<"$accounts_json")
+    accounts_json=$(printf '%s' "$whoami_json" | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    print(json.dumps(d.get("accounts") or []))
+except Exception:
+    print("[]")
+')
+    account_count=$(printf '%s' "$accounts_json" | python3 -I -c '
+import json, sys
+try:
+    print(len(json.load(sys.stdin)))
+except Exception:
+    print(0)
+')
   fi
 fi
 
 if [ "$account_count" = "0" ] && [ -n "$declared_account" ]; then
   # No wrangler, but user gave us an account. Trust it and skip enumeration.
-  accounts_json=$(jq -cn --arg id "$declared_account" '[{id: $id}]')
+  accounts_json="[{\"id\":$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$declared_account")}]"
   account_count=1
 fi
 
@@ -121,22 +115,50 @@ if [ "$account_count" = "0" ]; then
 fi
 
 if [ -n "$declared_account" ]; then
-  if ! jq -e --arg target "$declared_account" 'any(.[]; type == "object" and .id == $target)' \
-    <<<"$accounts_json" >/dev/null; then
+  in_list=$(printf '%s' "$accounts_json" | python3 -I -c '
+import json, sys
+target = sys.argv[1]
+try:
+    accounts = json.load(sys.stdin)
+except Exception:
+    print("false"); sys.exit(0)
+print("true" if any((a or {}).get("id") == target for a in accounts) else "false")
+' "$declared_account")
+  if [ "$in_list" != "true" ]; then
     echo "auth-probe: \$CLOUDFLARE_ACCOUNT_ID ($declared_account) is not one of the token's accounts." >&2
-    emit "$(jq -cn --arg declared "$declared_account" --argjson accounts "$accounts_json" \
-      '{status: "account_mismatch", declared: $declared, accounts: $accounts}')"
+    emit "$(python3 -I -c '
+import json, sys
+declared, accounts_raw = sys.argv[1], sys.argv[2]
+try:
+    accounts = json.loads(accounts_raw)
+except Exception:
+    accounts = []
+print(json.dumps({"status":"account_mismatch","declared":declared,"accounts":accounts}))
+' "$declared_account" "$accounts_json")"
   fi
   account_id="$declared_account"
 elif [ "$account_count" = "1" ]; then
-  account_id=$(jq -r '.[0] | if type == "object" then (.id // empty) else empty end' <<<"$accounts_json")
+  account_id=$(printf '%s' "$accounts_json" | python3 -I -c '
+import json, sys
+try:
+    print(json.load(sys.stdin)[0]["id"])
+except Exception:
+    print("")
+')
   if [ -z "$account_id" ]; then
     echo "auth-probe: accounts list had one entry but no id field." >&2
     emit '{"status":"missing_token","reason":"malformed_accounts"}'
   fi
 else
   echo "auth-probe: token covers $account_count accounts; ask the user to pick one, then export \$CLOUDFLARE_ACCOUNT_ID and re-run." >&2
-  emit "$(jq -cn --argjson accounts "$accounts_json" '{status: "multiple_accounts", accounts: $accounts}')"
+  emit "$(python3 -I -c '
+import json, sys
+try:
+    accounts = json.loads(sys.argv[1])
+except Exception:
+    accounts = []
+print(json.dumps({"status":"multiple_accounts","accounts":accounts}))
+' "$accounts_json")"
 fi
 
 # Edit-scope probe. A GET /challenges/widgets would authorize a Read-only
@@ -150,7 +172,7 @@ fi
 # no widget is created. If validation ever loosens and the probe accidentally
 # creates one, we detect the returned sitekey and DELETE it as a safety net
 # so the probe stays side-effect-free.
-account_enc="$(jq -rn --arg v "$account_id" '$v|@uri')"
+account_enc=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$account_id")
 
 if ! probe_response="$(
   printf 'header = "Authorization: Bearer %s"\n' "$token" |
@@ -160,43 +182,59 @@ if ! probe_response="$(
       --data '{"name":"","domains":[]}'
 )"; then
   echo "auth-probe: network failure probing Edit scope on account $account_id." >&2
-  emit "$(jq -cn --arg account_id "$account_id" '{status: "network_failure", account_id: $account_id}')"
+  emit '{"status":"network_failure","account_id":"'"$account_id"'"}'
 fi
 
 edit_code="${probe_response##*$'\n'}"
 probe_body="${probe_response%$'\n'*}"
-
-# Prints "verdict|sitekey". The sitekey is set only when the probe created a widget.
-probe_output=$(printf '%s' "$probe_body" | jq -Rrs --arg http_code "$edit_code" '
-  def body:
-    if . == "" then {} else (try fromjson catch null) end;
-  def first_code:
-    (.errors // []) as $errors
-    | if ($errors | type) == "array" and ($errors | length) > 0 and ($errors[0] | type) == "object"
-      then ($errors[0] | if has("code") then .code else 0 end)
-      else 0 end;
-  def verdict:
-    if $http_code == "401" or $http_code == "403" then "missing_scope"
-    elif $http_code == "200" and .success == false and first_code == 10000 then "missing_scope"
-    elif $http_code == "400" or $http_code == "422" or $http_code == "200" then "scope_ok"
-    else "unexpected_\($http_code)" end;
-  def created_sitekey:
-    if .success == true and ((.result | type) == "object")
-      and ((.result.sitekey | type) == "string") and (.result.sitekey != "")
-    then .result.sitekey else "" end;
-  body as $data
-  | if ($data | type) != "object" then "unknown|"
-    else "\($data | verdict)|\($data | created_sitekey)" end
-')
+probe_output=$(printf '%s' "$probe_body" | python3 -I -c '
+import json, sys
+http_code = sys.argv[1]
+verdict = "unknown"
+created_sitekey = ""
+try:
+    raw = sys.stdin.read()
+    data = json.loads(raw) if raw else {}
+except Exception:
+    data = None
+if isinstance(data, dict):
+    errors = data.get("errors") or []
+    if not isinstance(errors, list):
+        errors = []
+    first = (errors[0] or {}) if errors else {}
+    if not isinstance(first, dict):
+        first = {}
+    first_code = first.get("code", 0)
+    if http_code in ("401", "403"):
+        verdict = "missing_scope"
+    elif http_code == "200" and data.get("success") is False and first_code == 10000:
+        verdict = "missing_scope"
+    elif http_code in ("400", "422"):
+        verdict = "scope_ok"
+    elif http_code == "200":
+        # Any 200 that got past auth means scope is fine (whether success or not).
+        verdict = "scope_ok"
+    else:
+        verdict = f"unexpected_{http_code}"
+    # Detect accidental widget creation (safety net if API validation ever
+    # accepts the empty-name/empty-domains probe payload).
+    result = data.get("result")
+    if isinstance(result, dict) and data.get("success") is True:
+        sk = result.get("sitekey", "")
+        if isinstance(sk, str) and sk:
+            created_sitekey = sk
+print(f"{verdict}|{created_sitekey}")
+' "$edit_code")
 unset probe_body probe_response
 verdict="${probe_output%%|*}"
 created_sitekey="${probe_output#*|}"
+[ "$created_sitekey" = "$probe_output" ] && created_sitekey=""
 
 # If the probe unexpectedly created a widget (API validation loosened),
 # DELETE it so the probe stays side-effect-free.
 if [ -n "$created_sitekey" ]; then
   echo "auth-probe: probe unexpectedly created widget $created_sitekey; cleaning up..." >&2
-  sk_enc="$(jq -rn --arg v "$created_sitekey" '$v|@uri')"
+  sk_enc=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$created_sitekey")
   cleanup_code=$(
     printf 'header = "Authorization: Bearer %s"\n' "$token" |
       curl --disable --config - --silent --show-error --output /dev/null --write-out "%{http_code}" -X DELETE \
@@ -204,23 +242,44 @@ if [ -n "$created_sitekey" ]; then
   )
   case "$cleanup_code" in
     2*) echo "auth-probe: cleanup DELETE for widget $created_sitekey succeeded (HTTP $cleanup_code)." >&2 ;;
-    *) echo "auth-probe: cleanup DELETE for widget $created_sitekey FAILED (HTTP $cleanup_code). Please remove it from the Turnstile dashboard manually." >&2 ;;
+    *)  echo "auth-probe: cleanup DELETE for widget $created_sitekey FAILED (HTTP $cleanup_code). Please remove it from the Turnstile dashboard manually." >&2 ;;
   esac
 fi
 
 case "$verdict" in
   scope_ok)
-    emit "$(jq -cn --arg account_id "$account_id" --argjson accounts "$accounts_json" \
-      '{status: "ok", account_id: $account_id, accounts: $accounts}')"
+    emit "$(python3 -I -c '
+import json, sys
+account_id, accounts_raw = sys.argv[1], sys.argv[2]
+try:
+    accounts = json.loads(accounts_raw)
+except Exception:
+    accounts = []
+print(json.dumps({"status":"ok","account_id":account_id,"accounts":accounts}))
+' "$account_id" "$accounts_json")"
     ;;
   missing_scope)
     echo "auth-probe: token cannot write /challenges/widgets on account $account_id (HTTP $edit_code). Missing Account.Turnstile:Edit." >&2
-    emit "$(jq -cn --arg account_id "$account_id" --argjson http_code "$(http_number "$edit_code")" \
-      '{status: "missing_scope", account_id: $account_id, http_code: $http_code}')"
+    emit "$(python3 -I -c '
+import json, sys
+account_id, http_code = sys.argv[1], sys.argv[2]
+try:
+    code_num = int(http_code)
+except ValueError:
+    code_num = 0
+print(json.dumps({"status":"missing_scope","account_id":account_id,"http_code":code_num}))
+' "$account_id" "$edit_code")"
     ;;
   *)
     echo "auth-probe: unexpected response probing Edit scope on account $account_id (HTTP $edit_code)." >&2
-    emit "$(jq -cn --arg account_id "$account_id" --argjson http_code "$(http_number "$edit_code")" \
-      '{status: "upstream_failure", account_id: $account_id, http_code: $http_code}')"
+    emit "$(python3 -I -c '
+import json, sys
+account_id, http_code = sys.argv[1], sys.argv[2]
+try:
+    code_num = int(http_code)
+except ValueError:
+    code_num = 0
+print(json.dumps({"status":"upstream_failure","account_id":account_id,"http_code":code_num}))
+' "$account_id" "$edit_code")"
     ;;
 esac

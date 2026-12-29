@@ -16,83 +16,22 @@ need_arg() {
   fi
 }
 
-# Prints the physical path of a directory that may not exist yet. Prints nothing
-# when the path leaves the project through `..`, a symlink, or a dangling symlink.
-resolve_target_dir() {
-  local dir="$1"
-  local missing=""
-  local resolved
-  while [[ ! -d "$dir" ]]; do
-    if [[ -L "$dir" ]]; then
-      return 1
-    fi
-    [[ "${dir##*/}" == . ]] || missing="/${dir##*/}$missing"
-    dir="${dir%/*}"
-    [[ -n "$dir" ]] || dir="/"
-  done
-  case "$missing/" in
-    */../*) return 1 ;;
-  esac
-  # Command substitution drops trailing newlines, which would change the path.
-  resolved="$(cd -P -- "$dir" && [[ "$PWD" != *$'\n'* ]] && pwd -P)" || return 1
-  printf '%s%s\n' "${resolved%/}" "$missing"
-}
-
-# True when the directory exists and has no entries.
-is_empty_dir() {
-  [[ -d "$1" && -z "$(ls -A -- "$1")" ]]
-}
-
-# Copies the bundle into place and makes its helper scripts executable.
-copy_bundle() {
-  local script
-  if [[ -e "$TARGET_DIR" ]]; then
-    rmdir -- "$TARGET_DIR" || return 1
-  fi
-  mkdir -p -- "$(dirname "$TARGET_DIR")" || return 1
-  # mkdir fails if another run created the target. -L copies linked files, not links.
-  mkdir -- "$TARGET_DIR" || return 1
-  cp -RL -- "$SOURCE_DIR"/. "$TARGET_DIR"/ || return 1
-  for script in "$TARGET_DIR"/scripts/*.sh; do
-    if [[ -f "$script" ]]; then
-      chmod 755 "$script" || return 1
-    fi
-  done
-}
-
-# Prints each helper script name on its own line.
-script_names() {
-  local script
-  for script in "$TARGET_DIR"/scripts/*.sh; do
-    if [[ -f "$script" ]]; then
-      printf '%s\n' "${script##*/}"
-    fi
-  done
-}
-
 PATH_ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --path)
-      need_arg "$1" "${2-}"
-      PATH_ARG="$2"; shift 2
-      ;;
-    *)
-      echo "persist-skill: unknown arg $1" >&2; exit 2
-      ;;
+    --path) need_arg "$1" "${2-}"; PATH_ARG="$2"; shift 2 ;;
+    *) echo "persist-skill: unknown arg $1" >&2; exit 2 ;;
   esac
 done
 
-[[ -n "$PATH_ARG" ]] || {
-  echo "persist-skill: --path required" >&2; exit 2
-}
+[[ -n "$PATH_ARG" ]] || { echo "persist-skill: --path required" >&2; exit 2; }
 if [[ "$(basename "$PATH_ARG")" != "SKILL.md" ]]; then
   echo "persist-skill: --path must end in SKILL.md for a directory-based skill bundle" >&2
   echo '{"status":"error","reason":"file_target_not_supported"}'
   exit 2
 fi
 
-for command_name in git jq; do
+for command_name in git python3; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "persist-skill: $command_name is required" >&2
     echo "{\"status\":\"error\",\"reason\":\"${command_name}_not_available\"}"
@@ -101,18 +40,13 @@ for command_name in git jq; do
 done
 
 PROJECT_ROOT="$(pwd -P)"
-PARENT_ARG="$(dirname "$PATH_ARG")"
-case "$PARENT_ARG" in
-  /*) ;;
-  *) PARENT_ARG="$PROJECT_ROOT/$PARENT_ARG" ;;
-esac
-TARGET_DIR="$(resolve_target_dir "$PARENT_ARG")"
-if [[ -z "$TARGET_DIR" || ("$TARGET_DIR" != "$PROJECT_ROOT" && "$TARGET_DIR" != "$PROJECT_ROOT/"*) ]]; then
+TARGET_DIR="$(python3 -I -c 'import os,sys; print(os.path.realpath(os.path.abspath(sys.argv[1])))' "$(dirname "$PATH_ARG")")"
+if [[ "$TARGET_DIR" != "$PROJECT_ROOT" && "$TARGET_DIR" != "$PROJECT_ROOT/"* ]]; then
   echo "persist-skill: target must be inside the current project" >&2
   echo '{"status":"error","reason":"target_outside_project"}'
   exit 1
 fi
-if [[ -e "$TARGET_DIR" ]] && ! is_empty_dir "$TARGET_DIR"; then
+if [[ -e "$TARGET_DIR" ]] && ! python3 -I -c 'import os,sys; raise SystemExit(0 if not os.listdir(sys.argv[1]) else 1)' "$TARGET_DIR"; then
   echo "persist-skill: target directory is not empty" >&2
   echo '{"status":"error","reason":"target_not_empty"}'
   exit 1
@@ -149,12 +83,37 @@ if [[ ! -f "$SOURCE_DIR/SKILL.md" ]]; then
   exit 1
 fi
 
-if ! copy_bundle; then
+if ! python3 -I - "$SOURCE_DIR" "$TARGET_DIR" <<'PY'
+import pathlib
+import shutil
+import sys
+
+source = pathlib.Path(sys.argv[1])
+target = pathlib.Path(sys.argv[2])
+if target.exists():
+    target.rmdir()
+target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copytree(source, target, dirs_exist_ok=False)
+for script in (target / "scripts").glob("*.sh"):
+    script.chmod(0o755)
+PY
+then
   echo "persist-skill: bundle copy failed" >&2
   echo '{"status":"error","reason":"copy_failed"}'
   exit 1
 fi
 
-scripts_json="$(script_names | jq -Rsc 'split("\n") | map(select(length > 0))')"
-jq -cn --arg path "$PATH_ARG" --arg bundle_root "$TARGET_DIR" --argjson scripts "$scripts_json" \
-  '{status: "ok", path: $path, bundle_root: $bundle_root, scripts: $scripts}'
+python3 -I - "$PATH_ARG" "$TARGET_DIR" <<'PY'
+import json
+import pathlib
+import sys
+
+path_arg, bundle_root = sys.argv[1], pathlib.Path(sys.argv[2])
+scripts = sorted(path.name for path in (bundle_root / "scripts").glob("*.sh"))
+print(json.dumps({
+    "status": "ok",
+    "path": path_arg,
+    "bundle_root": str(bundle_root),
+    "scripts": scripts,
+}))
+PY

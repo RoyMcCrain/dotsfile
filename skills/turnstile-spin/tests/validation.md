@@ -7,10 +7,10 @@ These cases match the assertions in the Turnstile Spin PRD. Run them after editi
 From the repository root, run:
 
 ```sh
-bats skills/turnstile-spin/tests
+python3 -I -m unittest discover -s skills/turnstile-spin/tests -p 'test_*.py' -v
 ```
 
-These tests use local Git and curl stubs and require no network access or credentials. They cover copying to new and empty directories, preserving nonempty destinations, rejecting targets that escape the project through symlinks, reporting copy failures with a nonzero exit status and an error JSON object, and the `auth-probe.sh` and `widget-create.sh` status paths.
+These tests use a local Git stub and require no network access or credentials. They cover copying to new and empty directories, preserving nonempty destinations, and reporting copy failures with a nonzero exit status and an error JSON object.
 
 ## Test 1: Dummy Siteverify returns a structured error
 
@@ -18,7 +18,7 @@ Step 10's `validate.sh` sends a deliberately-invalid token directly to `challeng
 
 ```sh
 printf '%s' "$WIDGET_SECRET" |
-  jq -Rsj '"secret=\(@uri)&response=XXXX.DUMMY.TOKEN.XXXX"' |
+  python3 -I -c 'import sys,urllib.parse; print(urllib.parse.urlencode({"secret":sys.stdin.read(),"response":"XXXX.DUMMY.TOKEN.XXXX"}),end="")' |
   curl --disable --fail --silent --show-error \
     "https://challenges.cloudflare.com/turnstile/v0/siteverify" \
     -H "Content-Type: application/x-www-form-urlencoded" \

@@ -17,7 +17,7 @@ experienced; the writer stays free to decide it doesn't matter.
 
 No scores, no grades, no percentages of quality. The only numbers allowed
 are observations: the quit chunk, what the recall quiz returned, what
-signals.ts counted.
+signals.py counted.
 
 Diagnose the place and the effect; hold fixes loosely. Workshop constant:
 readers are right about where, wrong about how. Prescriptions appear only
@@ -44,7 +44,7 @@ came alive at Y"), and the one-action answer.
 **4. The person behind it.** Implied author in one or two sentences ("the
 person these sentences imply is..."), any seam where that person changes,
 and the trust ledger: costly signals paid vs free signals, with the
-signals.ts numbers as evidence, read through the genre.
+signals.py numbers as evidence, read through the genre.
 
 **5. Questions, then opinions by permission.** Two or three genuinely
 neutral questions (no embedded advice: "what did you want the reader
