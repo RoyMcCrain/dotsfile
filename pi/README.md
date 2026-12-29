@@ -163,10 +163,11 @@ Saved review history and audit results are left untouched.
 
 Current roles are `review.codex`, `review.claude`, `interactive.codex`,
 `interactive.claude`, `impl.default`, `impl.haiku`, `impl.luna`, `impl.muse`,
-`research.xai`, `research.agy`, and `codex.default`. `interactive.*` drives only the TUI startup
+`browser.default`, `browser.claude`, `research.xai`, `research.agy`, and `codex.default`. `interactive.*` drives only the TUI startup
 choice above; the thinking suffix is omitted so Pi's own thinking setting applies. Claude and OpenAI
 handle default implementation and review; Grok is reserved for research (plus the lightweight `research.agy` agy model for URL-candidate search).
 `impl.muse` uses Meta Muse Spark 1.3 Contributor with explicit sharing approval.
+`browser.*` runs localhost UI checks through `skills/terminal-browser/scripts/run_browser.sh`.
 These roles do not restrict Pi's built-in interactive model catalog or delete
 credentials. Removed skills/extensions require Pi `/reload` or restart to
 disappear from an existing session.
