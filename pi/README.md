@@ -411,6 +411,7 @@ its matching
 | `rex-bash-pane.ts`              | In the Rex TUI, mirror Pi's `bash` tool output into a nonfocusing pane below the Pi pane (display only). Set `PI_REX_BASH_PANE=0` to start disabled; toggle with `/bash-pane`. If you close the pane by hand, run `/bash-pane` twice to reopen it on the next bash call. |
 | `minimal-footer.ts`             | Replace the built-in footer's token/cache/cost chunk with a minimal footer (path, context, model + provider when several are available, thinking, statuses). Applies on `/reload`. |
 | `workspace-cd.ts`               | Fork/switch Pi session cwd after jj workspace setup (`switch_workspace_cwd` tool, `/workspace-cd`). |
+| `awake.ts`                      | `/awake` starts a fresh 2-hour Amphetamine session (macOS) so the Mac stays awake with the lid closed, and checks that `SleepDisabled` is on. Needs Amphetamine and Power Protect. Running it again resets the timer to 2 hours. |
 | `save-compaction-log.ts` (disabled) | Optional Markdown copies of compaction summaries in `~/.pi/agent/compaction-logs/`; native summaries remain in session JSONL. |
 | `repo-memory-local.ts`          | Local-only repo memory: `recall_memory` / `remember` / `review_memory` tools + `/repo-memory-review` command. |
 
