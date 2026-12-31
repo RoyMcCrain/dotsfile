@@ -49,3 +49,4 @@ claude/skills/synced/
 
 # terminal-browser のサブドメイン許可リスト（接続先を含むためローカル専用）
 /skills/terminal-browser/subdomains.local.json
+/claude/rules/local.md
