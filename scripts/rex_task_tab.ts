@@ -18,6 +18,7 @@ import { StringDecoder } from "node:string_decoder";
 import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { cleanTerminalText, TAB_FD_ENV } from "./rex_task_log.ts";
+import { terminateGroup } from "./process_group.ts";
 
 type Job = { argv: string[]; env: NodeJS.ProcessEnv; cwd: string };
 type Frame = { type: string; payload: Buffer };
@@ -287,37 +288,12 @@ const launchTab = async (label: string, command: string[]): Promise<number> => {
   }
 };
 
-const groupAlive = (group: number): boolean => {
-  try {
-    process.kill(-group, 0);
-    return true;
-  } catch (error) {
-    return errnoCode(error) === "EPERM";
-  }
-};
-
-const signalGroup = (group: number, signal: NodeJS.Signals): void => {
-  try {
-    process.kill(-group, signal);
-  } catch {
-    // The group already exited.
-  }
-};
-
-// Runners may need a moment to stop their own child process groups.
-const terminateGroup = async (group: number): Promise<void> => {
-  signalGroup(group, "SIGTERM");
-  const deadline = Date.now() + GROUP_GRACE_MS;
-  while (groupAlive(group) && Date.now() < deadline) await delay(50);
-  if (groupAlive(group)) signalGroup(group, "SIGKILL");
-};
-
 const interrupt = (session: Session, code: number): void => {
   if (session.interrupting) return;
   session.interrupting = true;
   void (async () => {
     if (session.group !== undefined && !session.completed) {
-      await terminateGroup(session.group);
+      await terminateGroup(session.group, GROUP_GRACE_MS);
     }
     process.exit(code);
   })();

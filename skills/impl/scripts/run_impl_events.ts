@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/prom
 import { spawn, spawnSync } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { join } from "node:path";
+import { terminateGroup } from "../../../scripts/process_group.ts";
 import { createPiDisplay, type PiDisplay, tabWriterFromEnv } from "../../../scripts/rex_task_log.ts";
 import {
   createImplStreamState,
@@ -178,6 +179,7 @@ export type RunImplEventsOptions = {
   systemPromptPath: string;
   repositoryPath: string;
   command: string[];
+  stopSignal?: AbortSignal;
 };
 
 const elapsedSince = (started: number) =>
@@ -287,13 +289,38 @@ async function finalizePiStdoutCarry(
   }
 }
 
+// Detached so that terminateGroup can stop Pi and its own children together.
+function startPi(
+  command: string[],
+  state: ReturnType<typeof createImplStreamState>,
+  stopSignal: AbortSignal | undefined,
+): ReturnType<typeof spawn> {
+  stopSignal?.throwIfAborted();
+  const [bin, ...piArgs] = command;
+  const proc = spawn(bin, piArgs, {
+    stdio: ["ignore", "pipe", "inherit"],
+    detached: true,
+  });
+  proc.on("error", () => {});
+  stopSignal?.addEventListener("abort", () => {
+    // Pi may exit 0 on SIGTERM, but a stopped run must not count as completed.
+    noteImplStreamError(state, "impl events: stopped by signal");
+    void terminateOwnedChild(proc);
+  });
+  return proc;
+}
+
+async function waitForExit(proc: ReturnType<typeof spawn>) {
+  if (proc.exitCode === null && proc.signalCode === null) {
+    await new Promise<void>((resolve) => proc.once("close", () => resolve()));
+  }
+  return { code: proc.exitCode, signal: proc.signalCode };
+}
+
 async function terminateOwnedChild(proc: ReturnType<typeof spawn>) {
   if (proc.pid === undefined) return;
-  if (proc.exitCode === null && proc.signalCode === null) proc.kill("SIGTERM");
-  await new Promise<void>((resolve) => {
-    if (proc.exitCode !== null || proc.signalCode !== null) resolve();
-    else proc.once("close", () => resolve());
-  });
+  await terminateGroup(proc.pid, CHILD_GRACE_MS);
+  await waitForExit(proc);
 }
 
 async function drainPiStdout(
@@ -366,13 +393,12 @@ async function finishRun(
     state: ReturnType<typeof createImplStreamState>;
     initial: RunMetadata;
     proc: ReturnType<typeof spawn>;
+    stopSignal: AbortSignal | undefined;
   },
 ): Promise<number> {
-  const status = ctx.proc.exitCode !== null || ctx.proc.signalCode !== null
-    ? { code: ctx.proc.exitCode, signal: ctx.proc.signalCode }
-    : await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-      ctx.proc.once("close", (code, signal) => resolve({ code, signal }));
-    });
+  const status = await waitForExit(ctx.proc);
+  // Pi may exit before its own children do.
+  if (ctx.stopSignal?.aborted) await terminateOwnedChild(ctx.proc);
   const childCode = normalizeChildExitCode(status.code, status.signal);
   const outcome = finalizeImplStream(ctx.state);
   const streamError = outcome.streamError;
@@ -453,10 +479,8 @@ export async function runImplEventsHelper(
     await ensureEmptyEventsFile(eventsPath);
 
     const state = createImplStreamState();
-    const [bin, ...piArgs] = options.command;
     try {
-      proc = spawn(bin, piArgs, { stdio: ["ignore", "pipe", "inherit"] });
-      proc.on("error", () => {});
+      proc = startPi(options.command, state, options.stopSignal);
     } catch {
       console.error("impl events: failed to spawn pi");
       await finalizeMetadata({
@@ -480,6 +504,7 @@ export async function runImplEventsHelper(
       state,
       initial,
       proc,
+      stopSignal: options.stopSignal,
     });
   } catch (err) {
     console.error("impl events: internal failure");
@@ -619,6 +644,10 @@ function parseCliArgs(args: string[]): RunImplEventsOptions {
   return required;
 }
 
+// rex_task_tab.ts waits 3 s before SIGKILL, so this stops the child first.
+const CHILD_GRACE_MS = 2_000;
+const STOP_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
+
 async function main() {
   let parsed: RunImplEventsOptions;
   try {
@@ -627,7 +656,9 @@ async function main() {
     console.error("impl events: invalid command line");
     process.exit(1);
   }
-  process.exit(await runImplEventsHelper(parsed));
+  const stop = new AbortController();
+  for (const signal of STOP_SIGNALS) process.on(signal, () => stop.abort());
+  process.exit(await runImplEventsHelper({ ...parsed, stopSignal: stop.signal }));
 }
 
 if (import.meta.main) {

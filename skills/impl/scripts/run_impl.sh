@@ -22,6 +22,18 @@ die() {
 temp_config_dir=''
 invocation_pwd=''
 
+# shellcheck disable=SC2329 # Invoked by the TERM, INT, and HUP traps.
+# Stops the events helper so it can stop the child Pi, then exits with the signal's code.
+stop_events_helper() {
+	# The helper is the only background job. $! is set even before the next command runs.
+	local code=$1 helper_pid=${!:-}
+	if [[ -n "$helper_pid" ]]; then
+		kill -s TERM "$helper_pid" 2>/dev/null || true
+		wait "$helper_pid" 2>/dev/null || true
+	fi
+	exit "$code"
+}
+
 # shellcheck disable=SC2329 # Invoked by the EXIT trap.
 cleanup_temp_config() {
 	[[ -n "$temp_config_dir" && -d "$temp_config_dir" ]] || return 0
@@ -397,6 +409,9 @@ main() {
 		pi_command+=(--tools 'read,bash,edit,write' "@$prompt_path" 'Implement the supplied task directly.')
 	fi
 
+	trap 'stop_events_helper 143' TERM
+	trap 'stop_events_helper 130' INT
+	trap 'stop_events_helper 129' HUP
 	set +e
 	bun --config=/dev/null --no-env-file --no-install run "$EVENTS_HELPER" \
 		--runs-root "$runs_dir_resolved" \
@@ -405,7 +420,8 @@ main() {
 		--prompt-path "$prompt_path" \
 		--system-prompt-path "$SYSTEM_PROMPT" \
 		--repository-path "$cwd" \
-		-- "${pi_command[@]}"
+		-- "${pi_command[@]}" &
+	wait "$!"
 	status=$?
 	set -e
 

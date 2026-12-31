@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { chmod, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { spawn } from "node:child_process";
 import { Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import {
   resolveCodeProvenance,
   runImplEventsHelper,
   type RunMetadata,
 } from "../scripts/run_impl_events.ts";
+
+const HELPER_PATH = fileURLToPath(new URL("../scripts/run_impl_events.ts", import.meta.url));
 
 async function scaffoldRun(root: string, piScript: string) {
   const fakePi = join(root, "pi.sh");
@@ -372,4 +376,113 @@ test("resolveCodeProvenance returns unknown when jj and git unavailable", async 
   } finally {
     process.env.PATH = prevPath;
   }
+});
+
+async function waitUntil(check: () => Promise<boolean> | boolean, what: string) {
+  for (let i = 0; i < 200; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+async function readOnlyMetadata(runs: string) {
+  const [name] = await readdir(runs);
+  return JSON.parse(await readFile(join(runs, name!, "metadata.json"), "utf8")) as RunMetadata;
+}
+
+// Starts the helper CLI, sends SIGTERM once the fake Pi has written pi.pid, and waits for both to stop.
+async function stopHelperWithTerm(root: string, piScript: string) {
+  const { fakePi, prompt, system, runs } = await scaffoldRun(root, piScript);
+  const helper = spawn(
+    process.execPath,
+    [
+      "--config=/dev/null", "--no-env-file", "--no-install", "run", HELPER_PATH,
+      "--runs-root", runs,
+      "--role", "impl.default",
+      "--model", "provider/model:high",
+      "--prompt-path", prompt,
+      "--system-prompt-path", system,
+      "--repository-path", root,
+      "--", fakePi,
+    ],
+    { stdio: "ignore" },
+  );
+  let childPid: number | undefined;
+  try {
+    await waitUntil(async () => {
+      const pid = Number(await readFile(join(root, "pi.pid"), "utf8").catch(() => ""));
+      if (!Number.isInteger(pid) || pid <= 0) return false;
+      childPid = pid;
+      return true;
+    }, "child Pi pid");
+    helper.kill("SIGTERM");
+    await waitUntil(() => helper.exitCode !== null || helper.signalCode !== null, "helper to exit");
+    await waitUntil(() => !pidAlive(childPid!), "child Pi to stop");
+    return { exitCode: helper.exitCode, metadata: await readOnlyMetadata(runs) };
+  } finally {
+    if (childPid !== undefined && pidAlive(childPid)) process.kill(childPid, "SIGKILL");
+    if (helper.exitCode === null && helper.signalCode === null) helper.kill("SIGKILL");
+  }
+}
+
+test("helper SIGTERM finalizes metadata and SIGKILLs a child that ignores TERM", async () => {
+  const root = await mkdtemp(join(process.env.IMPL_TEST_ROOT!, "test-"));
+  const { metadata } = await stopHelperWithTerm(
+    root,
+    `#!/usr/bin/env bash
+trap '' TERM
+printf '%s\\n' "$$" >"$(dirname "$0")/pi.pid"
+while :; do sleep 1; done
+`,
+  );
+  assert.equal(metadata.executionStatus, "failed");
+  assert.ok(metadata.finishedAt);
+}, 40_000);
+
+test("a stopped run is failed even when Pi settles and exits 0 on SIGTERM", async () => {
+  const root = await mkdtemp(join(process.env.IMPL_TEST_ROOT!, "test-"));
+  const { exitCode, metadata } = await stopHelperWithTerm(
+    root,
+    `#!/usr/bin/env bash
+trap 'exit 0' TERM
+printf '%s\\n' '{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[]}}' '{"type":"agent_settled","aborted":false}'
+printf '%s\\n' "$$" >"$(dirname "$0")/pi.pid"
+while :; do sleep 0.1; done
+`,
+  );
+  assert.notEqual(exitCode, 0);
+  assert.equal(metadata.executionStatus, "failed");
+}, 40_000);
+
+test("a stop requested before Pi starts finalizes metadata without starting Pi", async () => {
+  const root = await mkdtemp(join(process.env.IMPL_TEST_ROOT!, "test-"));
+  const { fakePi, prompt, system, runs } = await scaffoldRun(
+    root,
+    `#!/usr/bin/env bash
+touch "$(dirname "$0")/started"
+`,
+  );
+  const code = await runImplEventsHelper({
+    runsRoot: runs,
+    role: "impl.default",
+    resolvedModel: "provider/model:high",
+    promptPath: prompt,
+    systemPromptPath: system,
+    repositoryPath: root,
+    command: [fakePi],
+    stopSignal: AbortSignal.abort(),
+  });
+  assert.notEqual(code, 0);
+  assert.equal((await readOnlyMetadata(runs)).executionStatus, "failed");
+  assert.ok(!(await readdir(root)).includes("started"));
 });
