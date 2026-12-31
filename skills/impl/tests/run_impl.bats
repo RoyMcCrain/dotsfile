@@ -18,7 +18,7 @@ setup() {
 	mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/agent" "$TEST_ROOT/work" "$TEST_ROOT/tmp" "$TEST_ROOT/impl-runs"
 	PATH="$TEST_ROOT/bin:$PATH"
 	export PATH REAL_BUN
-	unset PI_PROVIDER PI_MODEL
+	unset PI_PROVIDER PI_MODEL PI_PID SLEEP_PID RUNNER_PID
 	export TMPDIR="$TEST_ROOT/tmp"
 	export IMPL_RUNS_DIR="$TEST_ROOT/impl-runs"
 	export HOME="$TEST_ROOT/home"
@@ -927,4 +927,93 @@ EOF
 	run env MODEL_RESOLVER="$TEST_ROOT/bin/bad-resolver.sh" "$RUNNER" --prompt "$PROMPT"
 	[ "$status" -eq 0 ]
 	args_has_prefix_pair --model "openrouter/vendor/model:high"
+}
+
+write_blocking_pi() {
+	cat >"$FAKE_PI" <<'FAKE_PI_EOF'
+#!/usr/bin/env bash
+sleep 1000 &
+printf '%s %s\n' "$$" "$!" >"${FAKE_PI_PIDS:?}.tmp"
+mv "${FAKE_PI_PIDS:?}.tmp" "$FAKE_PI_PIDS"
+wait
+FAKE_PI_EOF
+	chmod +x "$FAKE_PI"
+}
+
+process_alive() {
+	local state
+	state=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
+	[[ -n "$state" && "$state" != Z* ]]
+}
+
+wait_for_pid_file() {
+	local i
+	for ((i = 0; i < 200; i++)); do
+		[[ -s "$1" ]] && return 0
+		sleep 0.05
+	done
+	echo "child Pi did not start: $1" >&2
+	return 1
+}
+
+wait_for_process_exit() {
+	local i
+	for ((i = 0; i < 200; i++)); do
+		process_alive "$1" || return 0
+		sleep 0.05
+	done
+	echo "process is still running: $1" >&2
+	return 1
+}
+
+# Starts run_impl.sh with default signal dispositions, waits for the fake Pi
+# to report its pid and its sleep pid, then sends SIGNAL to the runner.
+# Sets RUNNER_PID, RUNNER_STATUS, PI_PID, and SLEEP_PID.
+run_runner_until_signal() {
+	local signal=$1 pids_file=$2
+	export FAKE_PI_PIDS=$pids_file
+	write_blocking_pi
+	env --default-signal=INT,HUP,TERM "$RUNNER" --prompt "$PROMPT" 3>&- &
+	RUNNER_PID=$!
+	wait_for_pid_file "$pids_file"
+	read -r PI_PID SLEEP_PID <"$pids_file"
+	kill -s "$signal" "$RUNNER_PID"
+	wait_for_process_exit "$RUNNER_PID"
+	RUNNER_STATUS=0
+	wait "$RUNNER_PID" || RUNNER_STATUS=$?
+}
+
+# Removes anything this test started, even when an assertion failed.
+teardown() {
+	if [[ -n "${PI_PID:-}" ]] && process_alive "$PI_PID"; then
+		kill -KILL -- "-$PI_PID" 2>/dev/null || true
+		kill -KILL "$PI_PID" 2>/dev/null || true
+	fi
+	if [[ -n "${SLEEP_PID:-}" ]] && process_alive "$SLEEP_PID"; then
+		kill -KILL "$SLEEP_PID" 2>/dev/null || true
+	fi
+	if [[ -n "${RUNNER_PID:-}" ]] && process_alive "$RUNNER_PID"; then
+		kill -KILL "$RUNNER_PID" 2>/dev/null || true
+	fi
+	PI_PID=''
+	SLEEP_PID=''
+	RUNNER_PID=''
+}
+
+@test "run_impl: TERM, INT, and HUP stop the child Pi and finalize the run" {
+	local signal expected
+	for signal in TERM INT HUP; do
+		case $signal in
+		TERM) expected=143 ;;
+		INT) expected=130 ;;
+		HUP) expected=129 ;;
+		esac
+		export IMPL_RUNS_DIR="$TEST_ROOT/runs-$signal"
+		run_runner_until_signal "$signal" "$TEST_ROOT/pi-pids-$signal"
+		[ "$RUNNER_STATUS" -eq "$expected" ]
+		wait_for_process_exit "$PI_PID"
+		wait_for_process_exit "$SLEEP_PID"
+		jq -e '.executionStatus == "failed" and (.finishedAt | type == "string")' "$IMPL_RUNS_DIR"/*/metadata.json >/dev/null
+		[ -z "$(compgen -G "$TMPDIR/pi-impl-config-*")" ]
+	done
 }
