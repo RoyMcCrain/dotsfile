@@ -22,8 +22,8 @@
       "label": "GPT Luna (latest) High"
     },
     "impl.haiku": {
-      "pi": "claude-code/claude-haiku-latest:high",
-      "label": "Claude Haiku (latest) High"
+      "pi": "claude-code/claude-haiku-latest:medium",
+      "label": "Claude Haiku (latest) Medium"
     },
     "impl.luna": {
       "pi": "openai/gpt-luna-latest:high",

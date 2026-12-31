@@ -865,7 +865,7 @@ EOF
 	export MODEL_ROLES_FILE="$BATS_TEST_DIRNAME/../model-roles.json"
 	run "$RESOLVER" impl.haiku
 	[ "$status" -eq 0 ]
-	[ "$output" = "claude-code/claude-haiku-latest:high" ]
+	[ "$output" = "claude-code/claude-haiku-latest:medium" ]
 }
 
 @test "production catalog resolves impl.luna for Pi" {
