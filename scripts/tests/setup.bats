@@ -203,6 +203,19 @@ prepare_brew() {
 	cmp -s "$expected" "$HOME_FIXTURE/.agents/generated/pi-AGENTS.md"
 }
 
+@test 'sync script adds the untracked local rule to every agent' {
+	run_sync
+	mkdir -p "$HOME_FIXTURE/.claude/rules"
+	printf -- '---\ntrigger: always_on\n---\n\nsynthetic private rule\n' >"$HOME_FIXTURE/.agents/rules/local.md"
+
+	run run_sync
+
+	[ "$status" -eq 0 ]
+	for file in .agents/generated/pi-AGENTS.md .agents/generated/codex-AGENTS.md .claude/rules/local.md .gemini/config/rules/local.md; do
+		[ "$(grep -c 'synthetic private rule' "$HOME_FIXTURE/$file")" -eq 1 ]
+	done
+}
+
 @test 'sync script keeps generated files when an agent base is empty' {
 	run_setup
 	local expected="$TEST_ROOT/expected"

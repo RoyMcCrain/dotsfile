@@ -8,6 +8,8 @@ RULE_NAMES=(language japanese-writing testing principles typescript required-too
 PI_BASE="$BASE_DIR/pi/agent/AGENTS.md"
 CODEX_BASE="$BASE_DIR/codex/AGENTS.md"
 OUT_DIR="$HOME/.agents/generated"
+# Optional rules for this machine only, kept outside the repository.
+LOCAL_RULE="$HOME/.agents/rules/local.md"
 RULE_HEADER=$'---\ntrigger: always_on\n---\n\n'
 
 fail() {
@@ -41,6 +43,10 @@ for name in "${RULE_NAMES[@]}"; do
 	load_rule "$RULES_DIR/$name.md"
 	shared+="$content"$'\n'
 done
+if [[ -e $LOCAL_RULE ]]; then
+	load_rule "$LOCAL_RULE"
+	shared+="$content"$'\n'
+fi
 
 load_base "$PI_BASE"
 pi_out="$shared$content"
@@ -70,4 +76,11 @@ for name in "${RULE_NAMES[@]}"; do
 	link_rule "$RULES_DIR/$name.md" "$HOME/.gemini/config/rules/$name.md"
 	link_rule "$RULES_DIR/$name.md" "$HOME/.agents/rules/$name.md"
 done
+if [[ -e $LOCAL_RULE ]]; then
+	link_rule "$LOCAL_RULE" "$HOME/.gemini/config/rules/local.md"
+	# setup.sh links ~/.claude/rules to the repository; .gitignore keeps this link out.
+	if [[ -d $HOME/.claude/rules ]]; then
+		link_rule "$LOCAL_RULE" "$HOME/.claude/rules/local.md"
+	fi
+fi
 printf '%s\n' "generated: $OUT_DIR/pi-AGENTS.md, $OUT_DIR/codex-AGENTS.md" >&2

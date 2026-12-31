@@ -86,6 +86,8 @@ antigravity/   → ~/.gemini/antigravity-cli/  # AGENTS.md, instructions.md (旧
 
 Pi と Codex では、共通ルールと各ツールの設定をまとめた `AGENTS.md` が `~/.agents/generated/` に生成される。共通ルールまたは `pi/agent/AGENTS.md`、`codex/AGENTS.md` を変更したら、`bash scripts/build_env/sync_agent_rules.sh` を実行して再生成する。
 
+このマシンだけで使うルールは、リポジトリの外の `~/.agents/rules/local.md` に書く。先頭には共通ルールと同じ `trigger: always_on` のヘッダーを付ける。同じコマンドを実行すると、全エージェントに反映される。
+
 ## 1Password CLI
 
 ### 初期設定（macOS）
